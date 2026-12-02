@@ -60,19 +60,77 @@ Route::middleware('auth:sanctum')->group(function () {
 
 Route::get('/test-final', function() { return 'ok'; });
 
-// Proxy Bible API
+// Proxy Bible — texte français via bolls.life (Bible du Semeur, BDS).
+// bible-api.com ne propose aucune traduction française (translation=lsg
+// y renvoie 404) ; bolls.life sert le texte français complet, livre par livre.
 Route::get('/bible', function (\Illuminate\Http\Request $request) {
     $book = $request->query('book');
-    $chapter = $request->query('chapter');
+    $chapter = (int) $request->query('chapter');
     if (!$book || !$chapter) {
         return response()->json(['error' => 'book et chapter requis'], 400);
     }
-    $url = 'https://bible-api.com/' . urlencode($book) . '+' . urlencode($chapter) . '?translation=lsg';
-    $response = @file_get_contents($url);
+    // Identifiants du frontend (ordre canonique) → numéro de livre bolls.life
+    $bookNumbers = [
+        'genesis' => 1, 'exodus' => 2, 'leviticus' => 3, 'numbers' => 4, 'deuteronomy' => 5,
+        'joshua' => 6, 'judges' => 7, 'ruth' => 8, '1samuel' => 9, '2samuel' => 10,
+        '1kings' => 11, '2kings' => 12, '1chronicles' => 13, '2chronicles' => 14, 'ezra' => 15,
+        'nehemiah' => 16, 'esther' => 17, 'job' => 18, 'psalms' => 19, 'proverbs' => 20,
+        'ecclesiastes' => 21, 'songofsongs' => 22, 'isaiah' => 23, 'jeremiah' => 24, 'lamentations' => 25,
+        'ezekiel' => 26, 'daniel' => 27, 'hosea' => 28, 'joel' => 29, 'amos' => 30,
+        'obadiah' => 31, 'jonah' => 32, 'micah' => 33, 'nahum' => 34, 'habakkuk' => 35,
+        'zephaniah' => 36, 'haggai' => 37, 'zechariah' => 38, 'malachi' => 39, 'matthew' => 40,
+        'mark' => 41, 'luke' => 42, 'john' => 43, 'acts' => 44, 'romans' => 45,
+        '1corinthians' => 46, '2corinthians' => 47, 'galatians' => 48, 'ephesians' => 49, 'philippians' => 50,
+        'colossians' => 51, '1thessalonians' => 52, '2thessalonians' => 53, '1timothy' => 54, '2timothy' => 55,
+        'titus' => 56, 'philemon' => 57, 'hebrews' => 58, 'james' => 59, '1peter' => 60,
+        '2peter' => 61, '1john' => 62, '2john' => 63, '3john' => 64, 'jude' => 65,
+        'revelation' => 66,
+    ];
+    $bookNames = [
+        'genesis' => 'Genèse', 'exodus' => 'Exode', 'leviticus' => 'Lévitique', 'numbers' => 'Nombres',
+        'deuteronomy' => 'Deutéronome', 'joshua' => 'Josué', 'judges' => 'Juges', 'ruth' => 'Ruth',
+        '1samuel' => '1 Samuel', '2samuel' => '2 Samuel', '1kings' => '1 Rois', '2kings' => '2 Rois',
+        '1chronicles' => '1 Chroniques', '2chronicles' => '2 Chroniques', 'ezra' => 'Esdras', 'nehemiah' => 'Néhémie',
+        'esther' => 'Esther', 'job' => 'Job', 'psalms' => 'Psaumes', 'proverbs' => 'Proverbes',
+        'ecclesiastes' => 'Ecclésiaste', 'songofsongs' => 'Cantique des Cantiques', 'isaiah' => 'Ésaïe', 'jeremiah' => 'Jérémie',
+        'lamentations' => 'Lamentations', 'ezekiel' => 'Ézéchiel', 'daniel' => 'Daniel', 'hosea' => 'Osée',
+        'joel' => 'Joël', 'amos' => 'Amos', 'obadiah' => 'Abdias', 'jonah' => 'Jonas',
+        'micah' => 'Michée', 'nahum' => 'Nahum', 'habakkuk' => 'Habacuc', 'zephaniah' => 'Sophonie',
+        'haggai' => 'Aggée', 'zechariah' => 'Zacharie', 'malachi' => 'Malachie', 'matthew' => 'Matthieu',
+        'mark' => 'Marc', 'luke' => 'Luc', 'john' => 'Jean', 'acts' => 'Actes',
+        'romans' => 'Romains', '1corinthians' => '1 Corinthiens', '2corinthians' => '2 Corinthiens', 'galatians' => 'Galates',
+        'ephesians' => 'Éphésiens', 'philippians' => 'Philippiens', 'colossians' => 'Colossiens', '1thessalonians' => '1 Thessaloniciens',
+        '2thessalonians' => '2 Thessaloniciens', '1timothy' => '1 Timothée', '2timothy' => '2 Timothée', 'titus' => 'Tite',
+        'philemon' => 'Philémon', 'hebrews' => 'Hébreux', 'james' => 'Jacques', '1peter' => '1 Pierre',
+        '2peter' => '2 Pierre', '1john' => '1 Jean', '2john' => '2 Jean', '3john' => '3 Jean',
+        'jude' => 'Jude', 'revelation' => 'Apocalypse',
+    ];
+    if (!isset($bookNumbers[$book])) {
+        return response()->json(['error' => 'Livre inconnu'], 400);
+    }
+    $url = 'https://bolls.life/get-text/BDS/' . $bookNumbers[$book] . '/' . $chapter . '/';
+    $ctx = stream_context_create(['http' => ['header' => "User-Agent: SpiritTalk/1.0\r\n", 'timeout' => 20]]);
+    $response = @file_get_contents($url, false, $ctx);
     if ($response === false) {
         return response()->json(['error' => 'Bible API inaccessible'], 502);
     }
-    return response($response, 200)->header('Content-Type', 'application/json');
+    $rows = json_decode($response, true);
+    if (!is_array($rows) || count($rows) === 0) {
+        return response()->json(['error' => 'Chapitre introuvable'], 404);
+    }
+    $verses = [];
+    $fullText = '';
+    foreach ($rows as $row) {
+        $text = trim(html_entity_decode(strip_tags($row['text'] ?? ''), ENT_QUOTES, 'UTF-8'));
+        $verses[] = ['verse' => (int) ($row['verse'] ?? 0), 'text' => $text, 'chapter' => $chapter];
+        $fullText .= $text . ' ';
+    }
+    return response()->json([
+        'reference' => ($bookNames[$book] ?? ucfirst($book)) . ' ' . $chapter,
+        'text' => trim($fullText),
+        'translation_name' => 'Bible du Semeur (BDS)',
+        'verses' => $verses,
+    ]);
 });
 
 // Proxy Gemini AI
