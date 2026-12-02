@@ -13,27 +13,27 @@ interface VideoCard {
 
 const CURATED_VIDEOS: VideoCard[] = [
   // ── Chrétienne ────────────────────────────────────────────────────────────
-  { id: 'ub1BEYdXoHo', title: 'Prière du matin — Force et paix intérieure', channel: 'Foi & Louange', category: 'Chrétienne' },
-  { id: 'Kn_gMkKsyQU', title: 'Louange et adoration — Présence de Dieu', channel: 'Gospel Afrique', category: 'Chrétienne' },
-  { id: 'aV0q3Q6HLiY', title: 'Méditation sur les Psaumes', channel: 'Parole de Vie', category: 'Chrétienne' },
-  { id: 'UmAMjFBODG4', title: 'Gospel Africain — Joie et bénédiction', channel: 'Chorale Lumière', category: 'Chrétienne' },
-  { id: '1YDMlrJLqCY', title: 'Prière de protection quotidienne', channel: 'Évangile Vivant', category: 'Chrétienne' },
+  { id: 'N8NmK9fTJc0', title: 'Prière du matin — Prière catholique chrétienne', channel: 'Viens Seigneur Jésus', category: 'Chrétienne' },
+  { id: 'XEonvYj9Vl0', title: 'Tu es Yahweh — Marie Zamor', channel: 'EMCI Musique', category: 'Chrétienne' },
+  { id: 'CgbP_XeKryw', title: 'Psaumes de nuit — 7 psaumes pour dormir', channel: 'Avec Marie', category: 'Chrétienne' },
+  { id: 'k1hIud4FKh8', title: "Louange francophone — Ce n'est pas fini !", channel: 'Gratitude Music Officiel', category: 'Chrétienne' },
+  { id: 'sZ3ihGSA-fE', title: 'Prière de protection — Psaume 46', channel: 'EMCI TV', category: 'Chrétienne' },
 
   // ── Musulmane ─────────────────────────────────────────────────────────────
-  { id: 'E7TWuJh5H_c', title: 'Récitation Coran — Sourate Al-Fatiha', channel: 'Quran Central', category: 'Musulmane' },
-  { id: 'F5NxiYE9KW8', title: 'Dua pour la paix et la sérénité', channel: 'Islam & Sérénité', category: 'Musulmane' },
-  { id: 'Iqbv9oTf-e4', title: 'Nasheed — Salawat et invocations', channel: 'Spiritualité Islam', category: 'Musulmane' },
-  { id: 'lsXBdykdRWQ', title: 'Sourate Yassin — Récitation complète', channel: 'Quran Central', category: 'Musulmane' },
-  { id: 'K7lFNcIbIjE', title: 'Méditation islamique — Paix du cœur', channel: 'Lumière d\'Islam', category: 'Musulmane' },
+  { id: 'ZYaZ6Odbx_Y', title: 'Récitation Coran — Sourate Al-Fatiha (Alafasy)', channel: 'AYAT', category: 'Musulmane' },
+  { id: 'G8VtjfHM8ow', title: 'Les plus belles invocations (douas)', channel: 'Islam365.fr', category: 'Musulmane' },
+  { id: 'FrSW9wv0hPs', title: 'Nasheed — Wa Soubhanallah', channel: 'Le Silence des Mosquées', category: 'Musulmane' },
+  { id: 'nlYCyGaXPW0', title: 'Sourate Yassin — Récitation complète (Alafasy)', channel: 'Un Musulman', category: 'Musulmane' },
+  { id: 'KmO5MUsrG5o', title: 'Méditation guidée islamique', channel: 'MyDeenIsMyLife', category: 'Musulmane' },
 
   // ── Méditation ────────────────────────────────────────────────────────────
-  { id: 'inpok4MKVLM', title: 'Méditation guidée 10 min — Calme profond', channel: 'Zen Afrique', category: 'Méditation' },
-  { id: 'ZToicYcHIOU', title: 'Méditation de pleine conscience', channel: 'Paix Intérieure', category: 'Méditation' },
-  { id: 'O-6f5wQXSu8', title: 'Sons de la nature pour la prière', channel: 'Nature & Âme', category: 'Méditation' },
+  { id: 'inpok4MKVLM', title: 'Méditation guidée 5 min — Calme profond', channel: 'Goodful', category: 'Méditation' },
+  { id: 'ZToicYcHIOU', title: 'Méditation de pleine conscience — 10 min', channel: 'Calm', category: 'Méditation' },
+  { id: 'O-6f5wQXSu8', title: 'Méditation contre l\'anxiété — Retrouver la paix', channel: 'Goodful', category: 'Méditation' },
 
   // ── Bien-être ─────────────────────────────────────────────────────────────
-  { id: 'Jyy0ra2ymko', title: 'Motivation spirituelle du matin', channel: 'Foi & Succès', category: 'Bien-être' },
-  { id: '86m4RC_ADEY', title: 'Guérison intérieure — Lâcher prise', channel: 'Âme & Lumière', category: 'Bien-être' },
+  { id: '_wiBRtvsbME', title: 'Ton matin appartient à Dieu — Myles Munroe', channel: 'voyage biblique', category: 'Bien-être' },
+  { id: '86m4RC_ADEY', title: 'Méditation guidée — Énergie positive et paix', channel: 'Lavendaire', category: 'Bien-être' },
 ];
 
 const CATEGORIES = [
