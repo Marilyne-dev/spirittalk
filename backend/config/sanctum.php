@@ -14,11 +14,13 @@ return [
     ))),
 
     /*
-     * Guard 'api' uniquement — pas 'web'.
-     * Cela force Sanctum à utiliser les Bearer tokens (Authorization: Bearer ...)
-     * au lieu de chercher une session cookie, évitant les 401 inattendus.
+     * Gardes essayées par Sanctum avant le jeton Bearer : uniquement 'web'
+     * (défaut Laravel). Ne JAMAIS mettre 'api' ici : la garde 'api' utilise
+     * le pilote 'sanctum', ce qui crée une récursion infinie du garde
+     * Sanctum (plantage du serveur). Le jeton Bearer reste bien vérifié
+     * ensuite par Sanctum lui-même.
      */
-    'guard' => ['api'],
+    'guard' => ['web'],
 
     'expiration' => null,
 
