@@ -1044,12 +1044,22 @@ export default function App() {
           )}
 
           {/* Sidebar Desktop */}
-          <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-20 flex-col items-center py-6 gap-8 border-r border-cream-darker dark:border-charcoal-light/10 bg-white/70 dark:bg-charcoal-card/70 backdrop-blur-md z-40">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-medium to-jewel-teal flex items-center justify-center font-serif text-white font-bold shadow-lg shadow-jewel-teal/30 shrink-0 text-sm">
-              <span>S</span><span className="text-gold-bright">T</span>
+          <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 flex-col z-40 overflow-hidden text-white shadow-2xl shadow-emerald-deep/40" style={{ background: "linear-gradient(178deg, #0a3524 0%, #0d2b21 45%, #071f16 100%)" }}>
+            <div className="pointer-events-none absolute -top-24 -left-24 w-64 h-64 rounded-full bg-gold-bright/15 blur-3xl" />
+            <div className="pointer-events-none absolute top-1/3 -right-28 w-72 h-72 rounded-full bg-jewel-teal/20 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-gold-muted/10 blur-3xl" />
+
+            <div className="relative px-6 pt-7 pb-6 flex items-center gap-3 border-b border-white/10">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-gold-bright via-gold-muted to-gold-deep flex items-center justify-center font-serif font-bold text-emerald-deep shadow-lg shadow-gold-deep/40 ring-1 ring-white/30 shrink-0 text-base">
+                <span>S</span><span className="text-white drop-shadow">T</span>
+              </div>
+              <div className="min-w-0">
+                <p className="font-serif text-xl font-bold leading-none tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-gold-bright via-[#ffe9a3] to-gold-muted">SpiritTalk</p>
+                <p className="text-[10px] uppercase tracking-[0.18em] text-white/50 mt-1.5 font-semibold">Bible • Coran • Prière</p>
+              </div>
             </div>
 
-            <div className="flex-grow flex flex-col justify-center gap-6">
+            <nav className="relative flex-grow flex flex-col justify-center gap-1.5 px-4">
               {[
                 { tab: 'home', icon: <Home className="w-5 h-5" />, title: 'Accueil' },
                 { tab: 'community', icon: <Users className="w-5 h-5" />, title: 'Communauté' },
@@ -1063,34 +1073,46 @@ export default function App() {
                 <button
                   key={tab}
                   onClick={() => setCurrentTab(tab as any)}
-                  className={`p-3 rounded-xl transition-all relative ${
+                  className={`group flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all relative ${
                     currentTab === tab
-                      ? "bg-gradient-to-br from-emerald-medium to-jewel-teal text-white dark:from-gold-bright dark:to-gold-muted dark:text-charcoal-dark shadow-lg shadow-jewel-teal/30 scale-110"
-                      : "text-slate-400 hover:text-emerald-medium dark:hover:text-gold-bright hover:bg-cream-darker dark:hover:bg-charcoal-light/20"
+                      ? "bg-gradient-to-r from-gold-bright to-gold-muted text-emerald-deep shadow-lg shadow-gold-deep/30"
+                      : "text-white/65 hover:text-white hover:bg-white/10"
                   }`}
                   title={title}
                 >
-                  {icon}
+                  <span className={`flex items-center justify-center w-8 h-8 rounded-lg shrink-0 transition-all ${currentTab === tab ? "bg-emerald-deep/15" : "bg-white/5 group-hover:bg-white/10"}`}>
+                    {icon}
+                  </span>
+                  <span className="flex-grow text-left">{title}</span>
                   {badge && badge > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[8px] font-black rounded-full px-1 min-w-[16px] text-center">
+                    <span className="bg-red-500 text-white text-[9px] font-black rounded-full px-1.5 py-0.5 min-w-[18px] text-center shadow">
                       {badge}
                     </span>
                   )}
                 </button>
               ))}
-            </div>
+            </nav>
 
-            <button
-              onClick={() => setDarkMode(prev => !prev)}
-              className="p-3 text-slate-400 hover:text-emerald-medium dark:hover:text-gold-bright rounded-xl hover:bg-cream-darker dark:hover:bg-charcoal-light/20 transition-all"
-              title="Changer de thème"
-            >
-              {darkMode ? <Sun className="w-5 h-5 text-gold-bright" /> : <Moon className="w-5 h-5" />}
-            </button>
+            <div className="relative px-4 pb-6 space-y-3">
+              <div className="rounded-2xl border border-gold-bright/25 bg-white/5 px-4 py-3.5">
+                <p className="font-serif italic text-[13px] leading-snug text-gold-bright/95">« Je vous laisse la paix, je vous donne ma paix. »</p>
+                <p className="text-[10px] uppercase tracking-widest text-white/45 mt-1.5 font-bold">Jean 14 : 27</p>
+              </div>
+              <button
+                onClick={() => setDarkMode(prev => !prev)}
+                className="group flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold text-white/65 hover:text-white hover:bg-white/10 transition-all"
+                title="Changer de thème"
+              >
+                <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 group-hover:bg-white/10 shrink-0 transition-all">
+                  {darkMode ? <Sun className="w-5 h-5 text-gold-bright" /> : <Moon className="w-5 h-5" />}
+                </span>
+                <span>{darkMode ? "Mode clair" : "Mode sombre"}</span>
+              </button>
+            </div>
           </aside>
 
           {/* Main Content */}
-          <div className="flex-grow md:pl-20 flex flex-col">
+          <div className="flex-grow md:pl-64 flex flex-col">
               <header className="sticky top-0 w-full z-40 flex justify-between items-center px-4 md:px-8 h-16 bg-cream-base/80 dark:bg-charcoal-dark/85 backdrop-blur-md border-b border-cream-darker dark:border-charcoal-light/10">
                 <h1 className="font-serif text-xl md:text-2xl font-bold tracking-tight text-emerald-deep dark:text-gold-bright">SpiritTalk</h1>
                 <div className="flex items-center gap-2">
@@ -1182,7 +1204,7 @@ export default function App() {
           </div>
 
           {/* Bottom Nav Mobile */}
-          <nav className="md:hidden fixed bottom-0 w-full z-50 flex justify-around items-center h-20 pb-safe bg-cream-base/90 dark:bg-charcoal-card/90 backdrop-blur-md border-t border-cream-darker dark:border-charcoal-light/10 shadow-lg">
+          <nav className="md:hidden fixed bottom-0 w-full z-50 flex justify-around items-center h-20 pb-safe shadow-[0_-10px_35px_rgba(0,21,13,0.45)] text-white border-t border-gold-bright/20" style={{ background: "linear-gradient(180deg, #0d2b21 0%, #071f16 100%)" }}>
             {[
               { tab: 'home', icon: <Home className="w-5 h-5 mb-1" />, label: 'Accueil' },
               { tab: 'community', icon: <Users className="w-5 h-5 mb-1" />, label: 'Communauté' },
@@ -1195,7 +1217,7 @@ export default function App() {
               <button
                 key={tab}
                 onClick={() => setCurrentTab(tab as any)}
-                className={`flex flex-col items-center justify-center p-2 text-xs font-semibold relative ${currentTab === tab ? "text-emerald-deep dark:text-gold-bright" : "text-slate-400 hover:text-slate-600"}`}
+                className={`flex flex-col items-center justify-center px-2.5 py-1.5 rounded-2xl text-xs font-semibold relative transition-all ${currentTab === tab ? "text-gold-bright bg-white/10" : "text-white/55 hover:text-white"}`}
               >
                 {icon}
                 <span className="text-[9px] tracking-wide font-medium">{label}</span>
