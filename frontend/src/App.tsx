@@ -17,6 +17,10 @@ import { generateLocalAiResponse } from './services/localAiService';
 import { pusherService } from './services/pusherService';
 import CallOverlay from './components/CallOverlay';
 
+// URL de base UNIQUE de l'API Laravel — variable VITE_API_URL (voir .env.example).
+// Convention : inclure le suffixe /api, sans slash final.
+const API_BASE_URL = ((import.meta as any).env?.VITE_API_URL || 'http://localhost:8000/api').replace(/\/$/, '');
+
 const PRE_SEEDED_CHAT: ChatMessage[] = [
   {
     id: 'msg_initial',
@@ -682,7 +686,7 @@ export default function App() {
       let isSuccess = false;
 
       try {
-        const response = await fetch('https://marilyne.alwaysdata.net/spirittalk/api/gemini/chat', {
+        const response = await fetch(`${API_BASE_URL}/gemini/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ messages: chatMessages, userMessage: text })

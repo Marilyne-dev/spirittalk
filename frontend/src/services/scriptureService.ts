@@ -30,7 +30,8 @@ export interface ParsedReference {
   verseEnd?: number;
 }
 
-const API_BASE = 'https://marilyne.alwaysdata.net/spirittalk/api';
+// Même convention que services/api.ts : VITE_API_URL inclut le suffixe /api.
+const API_BASE = ((import.meta as any).env?.VITE_API_URL || 'http://localhost:8000/api').replace(/\/$/, '');
 
 export const BIBLE_BOOKS: BibleBook[] = [
   { id: 'genesis', name: 'Genèse', chapters: 50 },

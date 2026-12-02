@@ -38,7 +38,7 @@ interface ChoirViewProps {
   user: any;
 }
 
-const API_BASE = ((import.meta as any).env?.VITE_API_URL || 'https://marilyne.alwaysdata.net/spirittalk').replace(/\/$/, '');
+const API_BASE = ((import.meta as any).env?.VITE_API_URL || 'http://localhost:8000/api').replace(/\/$/, '');
 
 const getHeaders = () => {
   const token = localStorage.getItem('spirittalk_token') || '';

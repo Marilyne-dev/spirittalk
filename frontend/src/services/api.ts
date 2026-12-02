@@ -1,6 +1,10 @@
 import { Bookmark, Note, ReadingPlan, ChatMessage } from '../types';
 
-const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'https://marilyne.alwaysdata.net/spirittalk';
+// URL de base UNIQUE de l'API Laravel — variable VITE_API_URL (voir .env.example).
+// Convention : inclure le suffixe /api, sans slash final.
+// Production (Render) : https://spirittalk-api.onrender.com/api
+// Développement local : http://localhost:8000/api
+const API_BASE_URL = ((import.meta as any).env?.VITE_API_URL || 'http://localhost:8000/api').replace(/\/$/, '');
 
 const getHeaders = () => {
   const token = localStorage.getItem('spirittalk_token');
