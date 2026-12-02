@@ -8,11 +8,18 @@ use App\Http\Controllers\FriendshipController;
 use App\Http\Controllers\DirectMessageController;
 use App\Http\Controllers\QuizScoreController;
 use App\Http\Controllers\ChatMessageController;
+use App\Http\Controllers\SocialAuthController;
 use Illuminate\Support\Facades\Route;
 
 // Routes publiques
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+
+// Connexion sociale (Google / Facebook) — flux OAuth côté serveur :
+// le navigateur part vers le fournisseur, revient sur le callback,
+// puis est redirigé vers le site avec un jeton de session.
+Route::get('/auth/{provider}/redirect', [SocialAuthController::class, 'redirect']);
+Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback']);
 
 // Routes protégées par Sanctum (Authentification requise)
 Route::middleware('auth:sanctum')->group(function () {

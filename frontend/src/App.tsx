@@ -128,6 +128,30 @@ export default function App() {
     return saved ? JSON.parse(saved) : null;
   });
 
+  // Retour de connexion sociale (Google / Facebook) : le serveur redirige
+  // vers l'accueil avec ?social_token=... — on range le jeton et le profil
+  // comme pour une connexion classique, puis on recharge sur une URL propre.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const socialToken = params.get('social_token');
+    if (!socialToken) return;
+    localStorage.setItem('spirittalk_token', socialToken);
+    (async () => {
+      try {
+        const profile = await apiService.getProfile();
+        if (profile && profile.email) {
+          localStorage.setItem('spirittalk_user', JSON.stringify(profile));
+          const currentSimulatedStr = localStorage.getItem('spirittalk_simulated_users');
+          const currentSimulated = currentSimulatedStr ? JSON.parse(currentSimulatedStr) : [];
+          const filtered = currentSimulated.filter((u: any) => u.email.toLowerCase() !== profile.email.toLowerCase());
+          filtered.push(profile);
+          localStorage.setItem('spirittalk_simulated_users', JSON.stringify(filtered));
+        }
+      } catch (e) { /* le rechargement ci-dessous reste sûr */ }
+      window.location.replace(window.location.pathname);
+    })();
+  }, []);
+
   const [currentTab, setCurrentTab] = useState<'home' | 'community' | 'inbox' | 'chat' | 'search' | 'profile' | 'choir'>('home');
   const [darkMode, setDarkMode] = useState<boolean>(false);
   // Ajoute cet état après les autres useState

@@ -423,6 +423,33 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                 </button>
               </form>
 
+              {/* Connexion sociale */}
+              <div className="mt-6">
+                <div className="flex items-center gap-3 text-[10px] uppercase tracking-widest text-slate-400 font-bold">
+                  <span className="flex-1 border-t border-cream-darker"></span>
+                  <span>ou continuer avec</span>
+                  <span className="flex-1 border-t border-cream-darker"></span>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => { window.location.href = apiService.socialLoginUrl('google'); }}
+                    className="py-3 px-4 bg-white hover:bg-cream border border-cream-darker text-slate-700 font-sans text-xs uppercase tracking-widest font-extrabold rounded-xl transition-all flex items-center justify-center gap-2 active:scale-95"
+                  >
+                    <span className="text-base font-black leading-none" style={{ color: '#DB4437' }}>G</span>
+                    <span>Google</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { window.location.href = apiService.socialLoginUrl('facebook'); }}
+                    className="py-3 px-4 bg-white hover:bg-cream border border-cream-darker text-slate-700 font-sans text-xs uppercase tracking-widest font-extrabold rounded-xl transition-all flex items-center justify-center gap-2 active:scale-95"
+                  >
+                    <span className="text-base font-black leading-none" style={{ color: '#1877F2' }}>f</span>
+                    <span>Facebook</span>
+                  </button>
+                </div>
+              </div>
+
               {/* Security Banner */}
               <div className="pt-6 border-t border-cream-darker text-center text-[10px] text-slate-400 max-w-xs mx-auto leading-relaxed">
                 <Shield className="w-4 h-4 text-[#D4A373] mx-auto mb-1.5" />

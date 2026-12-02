@@ -81,6 +81,10 @@ export const apiService = {
     }
   },
 
+  socialLoginUrl(provider: 'google' | 'facebook') {
+    return `${API_BASE_URL}/auth/${provider}/redirect`;
+  },
+
   async updateProfile(updates: { name?: string; email?: string; religion?: 'Chrétienne' | 'Musulmane' | 'Mixte'; avatar?: string }) {
     const savedUserStr = localStorage.getItem('spirittalk_user');
     const current = savedUserStr ? JSON.parse(savedUserStr) : null;
