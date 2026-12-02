@@ -85,6 +85,20 @@ export default function HomeView({
 }: HomeViewProps) {
   const [verseIdx, setVerseIdx] = useState(0);
   const [plans, setPlans] = useState<ReadingPlan[]>(READING_PLANS);
+
+  // Charge les plans et la progression réelle de l'utilisatrice depuis le
+  // serveur (la constante statique ne sert que d'affichage immédiat).
+  useEffect(() => {
+    let cancelled = false;
+    apiService.getReadingPlans()
+      .then(serverPlans => {
+        if (!cancelled && Array.isArray(serverPlans) && serverPlans.length > 0) {
+          setPlans(serverPlans);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   const [votedVerse, setVotedVerse] = useState<Record<string, boolean>>({});
   
   // Community Feed states
@@ -158,13 +172,16 @@ export default function HomeView({
     alert("Verset copié pour partage ! Que la paix soit avec vous.");
   };
 
-  // Filter Reading Plans based on selected religion
-  const filteredPlans = READING_PLANS.filter(p => {
+  // Filter Reading Plans based on selected religion.
+  // IMPORTANT : filtrer l'état `plans` (alimenté par le serveur), jamais la
+  // constante statique READING_PLANS, sinon la progression affichée ne
+  // bouge jamais quand l'utilisatrice marque un jour comme lu.
+  const filteredPlans = plans.filter(p => {
     if (userReligion === 'Chrétienne') {
-      return p.id.includes('wisdom') || p.id.includes('forgiveness');
+      return p.category === 'Sagesse' || p.category === 'Pardon';
     }
     if (userReligion === 'Musulmane') {
-      return p.id.includes('peace') || p.id.includes('wisdom');
+      return p.category === 'Paix' || p.category === 'Sagesse';
     }
     return true; // Mixte shows all
   });
