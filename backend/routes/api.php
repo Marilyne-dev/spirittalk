@@ -103,7 +103,9 @@ Route::post('/gemini/chat', function (\Illuminate\Http\Request $request) {
     return response()->json(['text' => $text, 'scriptureQuote' => $scriptureQuote]);
 });
 
-Route::get('/bible', function (\Illuminate\Http\Request $request) {
+// Version anglaise (NET Bible) — route séparée : elle ne doit PAS écraser
+// la route /bible française (Louis Segond) déclarée plus haut.
+Route::get('/bible/en', function (\Illuminate\Http\Request $request) {
     $book = $request->query('book');
     $chapter = $request->query('chapter');
     if (!$book || !$chapter) {
