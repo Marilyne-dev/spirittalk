@@ -231,7 +231,15 @@ export const scriptureService = {
   async fetchBibleChapter(bookId: string, chapter: number): Promise<ScriptureVerse[]> {
     const bookName = BIBLE_BOOKS.find(b => b.id === bookId)?.name || bookId;
     try {
-      const res = await fetch(`${API_BASE}/bible?book=${bookId}&chapter=${chapter}`);
+      let res: Response | null = null;
+      try {
+        res = await fetch(`${API_BASE}/bible?book=${bookId}&chapter=${chapter}`);
+      } catch (firstError) {
+        // Le serveur gratuit peut mettre ~1 minute à se réveiller (démarrage
+        // à froid) : un second essai après une courte pause avant de renoncer.
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        res = await fetch(`${API_BASE}/bible?book=${bookId}&chapter=${chapter}`);
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
 

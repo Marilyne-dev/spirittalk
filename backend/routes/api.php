@@ -152,14 +152,21 @@ Route::post('/gemini/chat', function (\Illuminate\Http\Request $request) {
     // Fournisseur IA configurable (format OpenAI) : URL et modèle via l'environnement,
     // clé toujours lue dans GROQ_API_KEY (nom de la variable sur Render).
     $body = json_encode(['model' => env('AI_CHAT_MODEL', 'llama-3.3-70b-versatile'), 'messages' => $formattedMessages]);
-    $opts = ['http' => ['method' => 'POST', 'header' => "Content-Type: application/json\r\nAuthorization: Bearer " . $apiKey . "\r\n", 'content' => $body]];
+    $opts = ['http' => ['method' => 'POST', 'header' => "Content-Type: application/json\r\nAuthorization: Bearer " . $apiKey . "\r\n", 'content' => $body, 'ignore_errors' => true, 'timeout' => 30]];
     $url = env('AI_CHAT_URL', 'https://api.groq.com/openai/v1/chat/completions');
     $result = @file_get_contents($url, false, stream_context_create($opts));
+    $statusLine = $http_response_header[0] ?? 'aucune réponse HTTP';
     if ($result === false) {
+        error_log('[SpiritTalk chat IA] échec transport vers ' . $url . ' — ' . $statusLine);
         return response()->json(['text' => 'Le service de sagesse est temporairement indisponible.'], 200);
     }
     $data = json_decode($result, true);
-    $text = $data['choices'][0]['message']['content'] ?? 'Que la paix guide vos pas.';
+    if (!isset($data['choices'][0]['message']['content'])) {
+        // Journaliser la vraie erreur du fournisseur (sans la clé) pour diagnostic.
+        error_log('[SpiritTalk chat IA] réponse sans contenu — ' . $statusLine . ' — ' . substr((string) $result, 0, 300));
+        return response()->json(['text' => 'Le service de sagesse est temporairement indisponible.'], 200);
+    }
+    $text = $data['choices'][0]['message']['content'];
     $refRegex = '/(Psaumes?|Matthieu|Coran|Sourate|Jean|Corinthiens|Philippiens|Proverbes|Galates|Al-[A-Za-z]+)\s+\d+:\d+/i';
     preg_match($refRegex, $text, $match);
     $scriptureQuote = null;
