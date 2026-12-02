@@ -135,6 +135,8 @@ export default function HomeView({
           likes: item.likes_count || 0,
           likedByMe: item.is_liked || false,
           time: new Date(item.created_at).toLocaleDateString('fr-FR'),
+          images: item.images || undefined,
+          videoUrl: item.video_url || undefined,
           verse_reference: item.verse_reference,
           verse_text: item.verse_text
         }));
@@ -641,6 +643,33 @@ export default function HomeView({
                     <cite className="block text-right font-mono text-[9px] uppercase tracking-widest text-slate-400 font-bold not-italic">
                       — {post.verse_reference}
                     </cite>
+                  </div>
+                )}
+
+                {/* Images */}
+                {post.images && post.images.length > 0 && (
+                  <div className={`grid gap-1.5 rounded-xl overflow-hidden ${post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                    {post.images.map((img, i) => (
+                      <div key={i} className="relative aspect-video">
+                        <img src={img} className="w-full h-full object-cover" alt="" referrerPolicy="no-referrer" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Vidéo */}
+                {post.videoUrl && (
+                  <div className="relative aspect-video rounded-xl overflow-hidden bg-black">
+                    {post.videoUrl.includes('youtube.com') || post.videoUrl.includes('youtu.be') ? (
+                      <iframe
+                        className="w-full h-full"
+                        src={`https://www.youtube.com/embed/${post.videoUrl.split('v=')[1]?.split('&')[0] || post.videoUrl.split('youtu.be/')[1]?.split('?')[0] || ''}`}
+                        title="Vidéo"
+                        allowFullScreen
+                      />
+                    ) : (
+                      <video src={post.videoUrl} controls className="w-full h-full object-contain" />
+                    )}
                   </div>
                 )}
 

@@ -236,6 +236,7 @@ Route::get('/quran', function (\Illuminate\Http\Request $request) {
     return response($result, 200)->header('Content-Type', 'application/json');
 });
 Route::post('/upload-audio', [App\Http\Controllers\UploadController::class, 'audio']);
+Route::post('/upload/video', [App\Http\Controllers\UploadController::class, 'video'])->middleware('auth:sanctum');
 
 
 

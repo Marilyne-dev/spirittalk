@@ -593,6 +593,8 @@ export default function App() {
             likes: item.likes || item.likes_count || 0,
             likedByMe: item.is_liked || false,
             time: new Date(item.created_at).toLocaleDateString('fr-FR'),
+            images: item.images || undefined,
+            videoUrl: item.video_url || undefined,
             verse_reference: item.verse_reference,
             verse_text: item.verse_text,
             comments: item.comments || []
@@ -816,7 +818,8 @@ export default function App() {
 
     try {
       await apiService.createInspiration(content.trim(), verse_reference, verse_text,
-        verse_reference ? (verse_reference.includes('Coran') ? 'Coran' : 'Bible') : undefined
+        verse_reference ? (verse_reference.includes('Coran') ? 'Coran' : 'Bible') : undefined,
+        images, videoUrl
       );
       const data = await apiService.getInspirations();
       if (data && Array.isArray(data)) {
@@ -830,6 +833,8 @@ export default function App() {
           likes: item.likes || item.likes_count || 0,
           likedByMe: item.is_liked || false,
           time: new Date(item.created_at).toLocaleDateString('fr-FR'),
+          images: item.images || undefined,
+          videoUrl: item.video_url || undefined,
           verse_reference: item.verse_reference,
           verse_text: item.verse_text,
           comments: item.comments || []
