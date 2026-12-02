@@ -6,6 +6,12 @@ use App\Models\QuizScore;
 use Illuminate\Http\Request;
 
 class QuizScoreController extends Controller {
+    public function index(Request $request) {
+        return response()->json(
+            $request->user()->quizScores()->orderBy('played_at', 'desc')->orderBy('created_at', 'desc')->get()
+        );
+    }
+
     public function store(Request $request) {
         $request->validate([
             'score' => 'required|integer',

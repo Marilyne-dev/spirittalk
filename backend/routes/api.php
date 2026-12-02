@@ -6,6 +6,8 @@ use App\Http\Controllers\InspirationController;
 use App\Http\Controllers\ReadingPlanController;
 use App\Http\Controllers\FriendshipController;
 use App\Http\Controllers\DirectMessageController;
+use App\Http\Controllers\QuizScoreController;
+use App\Http\Controllers\ChatMessageController;
 use Illuminate\Support\Facades\Route;
 
 // Routes publiques
@@ -40,17 +42,23 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/direct-messages', [DirectMessageController::class, 'store']);
     Route::post('/direct-messages/typing', [DirectMessageController::class, 'typing']);
     Route::post('/direct-messages/call-signal', [DirectMessageController::class, 'callSignal']);
-    
+    Route::post('/direct-messages/mark-read/{senderId}', [DirectMessageController::class, 'markRead']);
+    Route::get('/direct-messages/unread-counts', [DirectMessageController::class, 'unreadCounts']);
+
+    // Scores de quiz (historique de l'utilisateur connecté)
+    Route::get('/quiz-scores', [QuizScoreController::class, 'index']);
+    Route::post('/quiz-scores', [QuizScoreController::class, 'store']);
+
+    // Historique du chat IA « Sagesse Divine » (persisté côté serveur)
+    Route::get('/chat-messages', [ChatMessageController::class, 'index']);
+    Route::post('/chat-messages', [ChatMessageController::class, 'store']);
+
     // Plans de Lecture & Progression
     Route::get('/reading-plans', [ReadingPlanController::class, 'index']);
     Route::post('/reading-progress', [ReadingPlanController::class, 'updateProgress']);
 });
 
 Route::get('/test-final', function() { return 'ok'; });
-
-// ✅ FIX : routes non protégées — read/unread peuvent se faire sans auth
-Route::post('/direct-messages/mark-read/{senderId}', [DirectMessageController::class, 'markRead']);
-Route::get('/direct-messages/unread-counts', [DirectMessageController::class, 'unreadCounts']);
 
 // Proxy Bible API
 Route::get('/bible', function (\Illuminate\Http\Request $request) {
@@ -83,9 +91,11 @@ Route::post('/gemini/chat', function (\Illuminate\Http\Request $request) {
         $formattedMessages[] = ['role' => ($m['role'] ?? 'user') === 'user' ? 'user' : 'assistant', 'content' => $m['text'] ?? ''];
     }
     $formattedMessages[] = ['role' => 'user', 'content' => $userMessage];
-    $body = json_encode(['model' => 'mistralai/mistral-7b-instruct:free', 'messages' => $formattedMessages]);
+    // Fournisseur IA configurable (format OpenAI) : URL et modèle via l'environnement,
+    // clé toujours lue dans GROQ_API_KEY (nom de la variable sur Render).
+    $body = json_encode(['model' => env('AI_CHAT_MODEL', 'llama-3.3-70b-versatile'), 'messages' => $formattedMessages]);
     $opts = ['http' => ['method' => 'POST', 'header' => "Content-Type: application/json\r\nAuthorization: Bearer " . $apiKey . "\r\n", 'content' => $body]];
-    $url = 'https://openrouter.ai/api/v1/chat/completions';
+    $url = env('AI_CHAT_URL', 'https://api.groq.com/openai/v1/chat/completions');
     $result = @file_get_contents($url, false, stream_context_create($opts));
     if ($result === false) {
         return response()->json(['text' => 'Le service de sagesse est temporairement indisponible.'], 200);
@@ -127,6 +137,15 @@ Route::get('/bible/en', function (\Illuminate\Http\Request $request) {
         'translation_name' => 'NET Bible (English)',
         'verses' => $verses
     ]);
+});
+
+// Liste complète des 114 sourates (métadonnées alquran.cloud)
+Route::get('/quran/surahs', function () {
+    $result = @file_get_contents('https://api.alquran.cloud/v1/surah');
+    if ($result === false) {
+        return response()->json(['error' => 'Coran API inaccessible'], 502);
+    }
+    return response($result, 200)->header('Content-Type', 'application/json');
 });
 
 Route::get('/quran', function (\Illuminate\Http\Request $request) {

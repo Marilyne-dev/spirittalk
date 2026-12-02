@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  Search, Book, Bookmark, Check, Copy, Tag, MessageSquare, BookOpen, 
-  ChevronRight, Loader2, RefreshCw, Compass, HelpCircle, ArrowRight 
+import {
+  Search, Book, Bookmark, Check, Copy, Tag, MessageSquare, BookOpen,
+  ChevronRight, Loader2, RefreshCw, Compass, HelpCircle, ArrowRight, Volume2, Square
 } from 'lucide-react';
 import { Verse } from '../types';
 import { SCRIPTURE_LIBRARY } from '../data';
 import { scriptureService, BIBLE_BOOKS, QuranSurah, ScriptureVerse, ParsedReference } from '../services/scriptureService';
+import { speechService } from '../services/speechService';
 
 interface SearchViewProps {
   onBookmark: (text: string, reference: string, source: string) => void;
@@ -44,6 +45,23 @@ export default function SearchView({ onBookmark, onNavigateToChatWithQuery }: Se
   const [chapterVerses, setChapterVerses] = useState<ScriptureVerse[]>([]);
   const [isLoadingReader, setIsLoadingReader] = useState(false);
   const [readerError, setReaderError] = useState<string | null>(null);
+
+  // Lecture à voix haute (synthèse vocale) : id de l'élément en cours de lecture
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => { speechService.stop(); };
+  }, []);
+
+  const handleToggleSpeak = (id: string, text: string) => {
+    if (speakingId === id) {
+      speechService.stop();
+      setSpeakingId(null);
+      return;
+    }
+    const started = speechService.speak(text, () => setSpeakingId(null));
+    if (started) setSpeakingId(id);
+  };
 
   // --- Search Mode Logic ---
   // Live fetch Quran search results on search query change
@@ -401,6 +419,18 @@ export default function SearchView({ onBookmark, onNavigateToChatWithQuery }: Se
                           {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
 
+                        {speechService.isSupported() && (
+                          <button
+                            onClick={() => handleToggleSpeak(`speak_${verse.id}`, `${verse.text} — ${verse.reference}`)}
+                            className={`p-1.5 rounded-lg border transition-colors ${
+                              speakingId === `speak_${verse.id}` ? "text-red-500 bg-red-500/10 border-red-500/20" : "border-cream-darker dark:border-charcoal-light/10 text-slate-400 hover:bg-slate-50 dark:hover:bg-charcoal-light/30"
+                            }`}
+                            title={speakingId === `speak_${verse.id}` ? "Arrêter la lecture" : "Écouter"}
+                          >
+                            {speakingId === `speak_${verse.id}` ? <Square className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                          </button>
+                        )}
+
                         <button
                           onClick={() => onNavigateToChatWithQuery(`Explique-moi la profondeur théologique et donne-moi une réflexion de méditation sur ce verset : "${verse.text}" (${verse.reference})`)}
                           className="p-1.5 rounded-lg border border-cream-darker dark:border-charcoal-light/10 text-slate-400 hover:bg-slate-50 dark:hover:bg-charcoal-light/30 hover:text-emerald-medium transition-colors"
@@ -531,6 +561,17 @@ export default function SearchView({ onBookmark, onNavigateToChatWithQuery }: Se
                               {isCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                               <span>{isCopied ? "Copié !" : "Copier"}</span>
                             </button>
+                            {speechService.isSupported() && (
+                              <button
+                                onClick={() => handleToggleSpeak(`speak_${id}`, `${verse.text} — ${verse.reference}`)}
+                                className={`p-1 rounded text-[10px] flex items-center gap-1 transition-all ${
+                                  speakingId === `speak_${id}` ? "text-red-500 bg-red-500/10 border border-red-500/20 font-bold" : "border border-cream-darker dark:border-charcoal-light/10 text-slate-400 hover:bg-slate-50"
+                                }`}
+                              >
+                                {speakingId === `speak_${id}` ? <Square className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+                                <span>{speakingId === `speak_${id}` ? "Arrêter" : "Écouter"}</span>
+                              </button>
+                            )}
                             <button
                               onClick={() => onNavigateToChatWithQuery(`Explique-moi en profondeur théologique ce passage : "${verse.text}" (${verse.reference})`)}
                               className="p-1 rounded border border-cream-darker dark:border-charcoal-light/10 text-slate-400 hover:bg-slate-50 text-[10px] flex items-center gap-1 transition-colors"
@@ -699,11 +740,27 @@ export default function SearchView({ onBookmark, onNavigateToChatWithQuery }: Se
                   {readerSource === 'Bible' ? 'Sainte Bible - Louis Segond (LSG)' : 'Saint Coran - Traduction Hamidullah'}
                 </p>
               </div>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                readerSource === 'Bible' ? 'bg-emerald-fixed/60 text-emerald-deep' : 'bg-gold-bright/20 text-gold-deep dark:text-gold-bright'
-              }`}>
-                Complet
-              </span>
+              <div className="flex items-center gap-2">
+                {speechService.isSupported() && chapterVerses.length > 0 && (
+                  <button
+                    onClick={() => handleToggleSpeak('speak_passage', chapterVerses.map(v => v.text).join(' '))}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-all ${
+                      speakingId === 'speak_passage'
+                        ? 'bg-red-500 text-white'
+                        : 'bg-emerald-medium/10 text-emerald-medium dark:text-gold-bright hover:bg-emerald-medium/20'
+                    }`}
+                    title={speakingId === 'speak_passage' ? "Arrêter la lecture" : "Écouter tout le passage"}
+                  >
+                    {speakingId === 'speak_passage' ? <Square className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+                    <span>{speakingId === 'speak_passage' ? "Arrêter" : "Écouter le passage"}</span>
+                  </button>
+                )}
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                  readerSource === 'Bible' ? 'bg-emerald-fixed/60 text-emerald-deep' : 'bg-gold-bright/20 text-gold-deep dark:text-gold-bright'
+                }`}>
+                  Complet
+                </span>
+              </div>
             </div>
 
             {/* Content view state managers */}
@@ -788,8 +845,8 @@ export default function SearchView({ onBookmark, onNavigateToChatWithQuery }: Se
                             <button
                               onClick={() => handleCopy(displayText, verse.reference, id)}
                               className={`p-1 rounded border text-[10px] flex items-center gap-1 transition-all ${
-                                isCopied 
-                                  ? "text-emerald-medium bg-emerald-fixed/20 border-emerald-medium/20 font-bold" 
+                                isCopied
+                                  ? "text-emerald-medium bg-emerald-fixed/20 border-emerald-medium/20 font-bold"
                                   : "border-cream-darker dark:border-charcoal-light/10 text-slate-400 hover:bg-slate-50"
                               }`}
                               title="Copier"
@@ -797,6 +854,21 @@ export default function SearchView({ onBookmark, onNavigateToChatWithQuery }: Se
                               {isCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                               <span>{isCopied ? "Copie !" : "Copier"}</span>
                             </button>
+
+                            {speechService.isSupported() && (
+                              <button
+                                onClick={() => handleToggleSpeak(`speak_${id}`, displayText)}
+                                className={`p-1 rounded border text-[10px] flex items-center gap-1 transition-all ${
+                                  speakingId === `speak_${id}`
+                                    ? "text-red-500 bg-red-500/10 border-red-500/20 font-bold"
+                                    : "border-cream-darker dark:border-charcoal-light/10 text-slate-400 hover:bg-slate-50 dark:hover:bg-charcoal-light/30"
+                                }`}
+                                title={speakingId === `speak_${id}` ? "Arrêter la lecture" : "Écouter le verset"}
+                              >
+                                {speakingId === `speak_${id}` ? <Square className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+                                <span>{speakingId === `speak_${id}` ? "Arrêter" : "Écouter"}</span>
+                              </button>
+                            )}
 
                             <button
                               onClick={() => onNavigateToChatWithQuery(`Explique-moi la profondeur théologique et donne-moi une réflexion de méditation sur ce verset : "${displayText}" (${verse.reference})`)}

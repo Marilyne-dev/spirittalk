@@ -4,10 +4,17 @@ import { X, Award, HelpCircle, CheckCircle2, AlertCircle, ArrowRight, Sparkles }
 import { QuizQuestion } from '../types';
 import { QUIZ_QUESTIONS } from '../data';
 
+export interface QuizResult {
+  score: number;
+  totalQuestions: number;
+  theme: string;
+  source: string;
+}
+
 interface QuizModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onQuizComplete: (xpGained: number) => void;
+  onQuizComplete: (xpGained: number, result?: QuizResult) => void;
 }
 
 export default function QuizModal({ isOpen, onClose, onQuizComplete }: QuizModalProps) {
@@ -42,7 +49,14 @@ export default function QuizModal({ isOpen, onClose, onQuizComplete }: QuizModal
     } else {
       setQuizFinished(true);
       const xpGained = score * 50; // 50 XP per correct answer
-      onQuizComplete(xpGained);
+      const coranCount = QUIZ_QUESTIONS.filter(q => /coran|sourate/i.test(q.source)).length;
+      const result: QuizResult = {
+        score,
+        totalQuestions: QUIZ_QUESTIONS.length,
+        theme: 'Quiz Spirituel Quotidien',
+        source: coranCount === 0 ? 'Bible' : coranCount === QUIZ_QUESTIONS.length ? 'Coran' : 'Mixte',
+      };
+      onQuizComplete(xpGained, result);
     }
   };
 

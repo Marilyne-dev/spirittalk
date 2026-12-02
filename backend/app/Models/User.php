@@ -30,6 +30,10 @@ class User extends Authenticatable {
         return $this->hasMany(QuizScore::class);
     }
 
+    public function chatMessages() {
+        return $this->hasMany(ChatMessage::class);
+    }
+
     public function readingProgress() {
         return $this->hasMany(ReadingProgress::class);
     }

@@ -307,16 +307,87 @@ export const apiService = {
 
   // --- QUIZ SCORES ---
   async saveQuizScore(score: number, totalQuestions: number, theme: string, source: string) {
+    const payload = { score, total_questions: totalQuestions, theme, source, played_at: new Date().toISOString().split('T')[0] };
     try {
       const response = await fetch(`${API_BASE_URL}/quiz-scores`, {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ score, total_questions: totalQuestions, theme, source, played_at: new Date().toISOString().split('T')[0] }),
+        body: JSON.stringify(payload),
       });
+      if (!response.ok) throw new Error('Server returned ' + response.status);
       return await response.json();
     } catch (error) {
-      console.warn("Failed to post quiz score to Laravel backend", error);
-      return { success: true, score, totalQuestions };
+      console.warn("Failed to post quiz score to Laravel backend, keeping it locally", error);
+      // Repli local : le score est conservé dans le navigateur si le serveur est injoignable
+      try {
+        const saved = JSON.parse(localStorage.getItem('spirittalk_quiz_scores_local') || '[]');
+        saved.push({ ...payload, saved_locally_at: new Date().toISOString() });
+        localStorage.setItem('spirittalk_quiz_scores_local', JSON.stringify(saved));
+      } catch {}
+      return { success: true, score, totalQuestions, local: true };
+    }
+  },
+
+  async getQuizScores(): Promise<any[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/quiz-scores`, {
+        method: 'GET',
+        headers: getHeaders(),
+      });
+      if (!response.ok) throw new Error('Server returned ' + response.status);
+      return await response.json();
+    } catch (error) {
+      console.warn("Failed to fetch quiz scores from Laravel backend, using local fallback", error);
+      try {
+        return JSON.parse(localStorage.getItem('spirittalk_quiz_scores_local') || '[]');
+      } catch {
+        return [];
+      }
+    }
+  },
+
+  // --- HISTORIQUE DU CHAT IA (Sagesse Divine) ---
+  // Retourne null si l'historique serveur est inaccessible (pas de jeton, erreur réseau…)
+  // pour laisser l'appelant conserver l'historique local ; un tableau (même vide) sinon.
+  async getChatHistory(): Promise<ChatMessage[] | null> {
+    if (!localStorage.getItem('spirittalk_token')) return null;
+    try {
+      const response = await fetch(`${API_BASE_URL}/chat-messages`, {
+        method: 'GET',
+        headers: getHeaders(),
+      });
+      if (!response.ok) return null;
+      const data = await response.json();
+      if (!Array.isArray(data)) return null;
+      return data.map((m: any) => ({
+        id: m.id?.toString() || `srv_${Date.now()}`,
+        role: m.role,
+        text: m.text,
+        timestamp: m.timestamp || '',
+        scriptureQuote: m.scriptureQuote || undefined,
+      }));
+    } catch (error) {
+      console.warn("Failed to fetch chat history from Laravel backend", error);
+      return null;
+    }
+  },
+
+  async saveChatMessage(message: ChatMessage): Promise<boolean> {
+    if (!localStorage.getItem('spirittalk_token')) return false;
+    try {
+      const response = await fetch(`${API_BASE_URL}/chat-messages`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          role: message.role,
+          text: message.text,
+          scripture_quote: message.scriptureQuote || null,
+        }),
+      });
+      return response.ok;
+    } catch (error) {
+      console.warn("Failed to save chat message to Laravel backend (kept locally)", error);
+      return false;
     }
   },
 

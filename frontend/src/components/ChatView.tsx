@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, Send, Mic, Bookmark, Check, Share2, Loader2, MicOff } from 'lucide-react';
+import { Sparkles, Send, Mic, Bookmark, Check, Share2, Loader2, MicOff, Volume2, Square } from 'lucide-react';
 import { ChatMessage } from '../types';
+import { speechService } from '../services/speechService';
 
 interface ChatViewProps {
   messages: ChatMessage[];
@@ -28,6 +29,7 @@ export default function ChatView({
   const [isRecording, setIsRecording] = useState(false);
   const [recordingError, setRecordingError] = useState<string | null>(null);
   const [savedMessages, setSavedMessages] = useState<Record<string, boolean>>({});
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
 
@@ -40,8 +42,25 @@ export default function ChatView({
   useEffect(() => {
     return () => {
       recognitionRef.current?.stop();
+      speechService.stop();
     };
   }, []);
+
+  // ── Lecture à voix haute des réponses (synthèse vocale, français) ────────
+  const handleToggleSpeak = (msg: ChatMessage) => {
+    if (speakingId === msg.id) {
+      speechService.stop();
+      setSpeakingId(null);
+      return;
+    }
+    const textToSpeak = msg.scriptureQuote
+      ? `${msg.scriptureQuote.text} — ${msg.scriptureQuote.reference}. ${msg.text}`
+      : msg.text;
+    const started = speechService.speak(textToSpeak, () => setSpeakingId(null));
+    if (started) {
+      setSpeakingId(msg.id);
+    }
+  };
 
   const handleSend = async (textToSend: string) => {
     const trimmed = textToSend.trim();
@@ -185,6 +204,20 @@ export default function ChatView({
 
                 {isAI && (
                   <div className="flex justify-end gap-2 pt-2 border-t border-emerald-medium/5">
+                    {speechService.isSupported() && (
+                      <button
+                        onClick={() => handleToggleSpeak(msg)}
+                        className={`flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider hover:opacity-75 transition-opacity ${
+                          speakingId === msg.id ? "text-red-500" : "text-slate-500 dark:text-gold-bright"
+                        }`}
+                      >
+                        {speakingId === msg.id ? (
+                          <><Square className="w-3 h-3" /><span>Arrêter</span></>
+                        ) : (
+                          <><Volume2 className="w-3 h-3" /><span>Écouter</span></>
+                        )}
+                      </button>
+                    )}
                     <button
                       onClick={() => handleBookmarkMessage(msg)}
                       className={`flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider hover:opacity-75 transition-opacity ${

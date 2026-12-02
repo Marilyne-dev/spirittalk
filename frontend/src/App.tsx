@@ -250,6 +250,25 @@ export default function App() {
     }).catch(() => {});
   }, [user]);
 
+  // Charger l'historique du chat IA depuis le serveur (une fois par utilisateur).
+  // Si le serveur répond avec des messages, ils remplacent l'historique local ;
+  // sinon (pas de jeton, serveur injoignable, historique vide), on garde le local.
+  const chatHistoryLoadedForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user) {
+      chatHistoryLoadedForRef.current = null;
+      return;
+    }
+    const key = String(user.id ?? user.email ?? 'me');
+    if (chatHistoryLoadedForRef.current === key) return;
+    chatHistoryLoadedForRef.current = key;
+    apiService.getChatHistory().then(history => {
+      if (history && history.length > 0) {
+        setChatMessages(history);
+      }
+    }).catch(() => {});
+  }, [user]);
+
   // ── Durée de l'appel (utilisée pour le log dans la messagerie) ────────────
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | null = null;
@@ -679,6 +698,7 @@ export default function App() {
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
     setChatMessages(prev => [...prev, userMsg]);
+    void apiService.saveChatMessage(userMsg);
     setIsGenerating(true);
 
     try {
@@ -713,6 +733,7 @@ export default function App() {
           scriptureQuote: data.scriptureQuote
         };
         setChatMessages(prev => [...prev, aiMsg]);
+        void apiService.saveChatMessage(aiMsg);
         handleAddXP(15);
       }
     } catch (err: any) {
@@ -1159,7 +1180,7 @@ export default function App() {
 
           <>
             {isQuizOpen && (
-              <QuizModal isOpen={isQuizOpen} onClose={() => setIsQuizOpen(false)} onQuizComplete={(xpGained) => { handleAddXP(xpGained); if (!hasCheckedInToday) { setHasCheckedInToday(true); setStreak(prev => prev + 1); } }} />
+              <QuizModal isOpen={isQuizOpen} onClose={() => setIsQuizOpen(false)} onQuizComplete={(xpGained, result) => { handleAddXP(xpGained); if (!hasCheckedInToday) { setHasCheckedInToday(true); setStreak(prev => prev + 1); } if (result) { void apiService.saveQuizScore(result.score, result.totalQuestions, result.theme, result.source); } }} />
             )}
             {selectedInspiration && (
               <InspirationModal card={selectedInspiration} onClose={() => setSelectedInspiration(null)} onBookmark={handleAddBookmark} />
