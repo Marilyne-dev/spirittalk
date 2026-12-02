@@ -430,7 +430,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                   <span>ou continuer avec</span>
                   <span className="flex-1 border-t border-cream-darker"></span>
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="mt-4 grid grid-cols-1 gap-3">
                   <button
                     type="button"
                     onClick={() => { window.location.href = apiService.socialLoginUrl('google'); }}
@@ -438,14 +438,6 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                   >
                     <span className="text-base font-black leading-none" style={{ color: '#DB4437' }}>G</span>
                     <span>Google</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { window.location.href = apiService.socialLoginUrl('facebook'); }}
-                    className="py-3 px-4 bg-white hover:bg-cream border border-cream-darker text-slate-700 font-sans text-xs uppercase tracking-widest font-extrabold rounded-xl transition-all flex items-center justify-center gap-2 active:scale-95"
-                  >
-                    <span className="text-base font-black leading-none" style={{ color: '#1877F2' }}>f</span>
-                    <span>Facebook</span>
                   </button>
                 </div>
               </div>
