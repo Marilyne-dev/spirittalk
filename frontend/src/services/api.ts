@@ -433,6 +433,28 @@ export const apiService = {
     }
   },
 
+  async uploadVideo(file: File): Promise<string | null> {
+    try {
+      const token = localStorage.getItem('spirittalk_token');
+      const form = new FormData();
+      form.append('video', file);
+      const response = await fetch(`${API_BASE_URL}/upload/video`, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: form,
+      });
+      if (!response.ok) throw new Error('Server returned ' + response.status);
+      const data = await response.json();
+      return data.url || null;
+    } catch (error) {
+      console.warn("Failed to upload video", error);
+      return null;
+    }
+  },
+
   async addInspirationComment(id: string, content: string) {
     try {
       const response = await fetch(`${API_BASE_URL}/inspirations/${id}/comments`, {

@@ -68,6 +68,10 @@ RUN a2enmod rewrite headers \
         > /etc/apache2/conf-available/laravel.conf \
     && a2enconf laravel
 
+# --- Limites d'envoi de fichiers (vidéos des publications) -------------------
+RUN printf 'upload_max_filesize=64M\npost_max_size=70M\nmemory_limit=256M\nmax_execution_time=120\n' \
+        > /usr/local/etc/php/conf.d/uploads.ini
+
 # Render injecte le port dans la variable PORT (défaut 10000 pour Docker).
 # Le script de démarrage ajuste Apache sur ce port avant de le lancer.
 EXPOSE 10000
