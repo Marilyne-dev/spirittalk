@@ -54,8 +54,9 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction --no-script
         storage/logs \
         storage/app/public \
         bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache \
-    && chmod -R 775 storage bootstrap/cache
+        public/uploads \
+    && chown -R www-data:www-data storage bootstrap/cache public/uploads \
+    && chmod -R 775 storage bootstrap/cache public/uploads
 
 # --- Apache : racine web = public/, réécriture d'URL Laravel ----------------
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
