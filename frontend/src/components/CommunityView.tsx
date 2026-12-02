@@ -6,6 +6,7 @@ import {
   Camera, Film, X
 } from 'lucide-react';
 import { CommunityPost, Friend, SpiritNotification, Religion, PostComment } from '../types';
+import { apiService } from '../services/api';
 
 interface CommunityViewProps {
   user: any;
@@ -106,7 +107,7 @@ export default function CommunityView({
   };
 
   // ── Upload / capture vidéo locale ────────────────────────────────────────
-  const handleVideoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVideoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -117,11 +118,17 @@ export default function CommunityView({
     }
 
     setIsUploadingVideo(true);
-    // Utiliser un Object URL pour éviter de charger toute la vidéo en base64
+    // Aperçu local immédiat, pendant l'envoi réel du fichier vers le serveur
     const objectUrl = URL.createObjectURL(file);
     setAttachedLocalVideo(objectUrl);
-    setAttachedVideoUrl('');
     setShowVideoLinkInput(false);
+    const uploadedUrl = await apiService.uploadVideo(file);
+    if (uploadedUrl) {
+      setAttachedVideoUrl(uploadedUrl);
+    } else {
+      alert("L'envoi de la vidéo a échoué. Vérifiez votre connexion, ou collez plutôt un lien YouTube.");
+      setAttachedLocalVideo('');
+    }
     setIsUploadingVideo(false);
     e.target.value = '';
   };
@@ -138,7 +145,7 @@ export default function CommunityView({
 
   const handleCreatePost = (e: React.FormEvent) => {
     e.preventDefault();
-    const finalVideo = attachedLocalVideo || attachedVideoUrl || undefined;
+    const finalVideo = attachedVideoUrl || undefined;
     if (!newPostText.trim() && attachedImages.length === 0 && !finalVideo) return;
 
     onAddPost(

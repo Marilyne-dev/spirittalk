@@ -25,6 +25,26 @@ class UploadController extends Controller {
         ]);
     }
 
+    public function video(Request $request) {
+        $request->validate([
+            'video' => 'required|file|mimes:mp4,webm,mov,3gp,3gpp,qt|max:65536'
+        ]);
+
+        $file = $request->file('video');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'mp4');
+        $filename = 'video_' . uniqid() . '.' . $ext;
+
+        if (!is_dir(public_path('uploads'))) {
+            mkdir(public_path('uploads'), 0755, true);
+        }
+
+        $file->move(public_path('uploads'), $filename);
+
+        return response()->json([
+            'url' => config('app.url') . '/uploads/' . $filename
+        ]);
+    }
+
     public function audio(Request $request) {
         $request->validate(['audio' => 'required|string']);
         
