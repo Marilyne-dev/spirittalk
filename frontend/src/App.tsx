@@ -1045,8 +1045,8 @@ export default function App() {
 
           {/* Sidebar Desktop */}
           <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-20 flex-col items-center py-6 gap-8 border-r border-cream-darker dark:border-charcoal-light/10 bg-white/70 dark:bg-charcoal-card/70 backdrop-blur-md z-40">
-            <div className="flex items-center gap-1 font-serif text-emerald-deep dark:text-gold-bright font-bold py-2 shrink-0 text-sm">
-              <span>S</span><span>T</span>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-medium to-jewel-teal flex items-center justify-center font-serif text-white font-bold shadow-lg shadow-jewel-teal/30 shrink-0 text-sm">
+              <span>S</span><span className="text-gold-bright">T</span>
             </div>
 
             <div className="flex-grow flex flex-col justify-center gap-6">
@@ -1065,7 +1065,7 @@ export default function App() {
                   onClick={() => setCurrentTab(tab as any)}
                   className={`p-3 rounded-xl transition-all relative ${
                     currentTab === tab
-                      ? "bg-emerald-medium text-white dark:bg-emerald-fixed dark:text-charcoal-dark shadow-md scale-110"
+                      ? "bg-gradient-to-br from-emerald-medium to-jewel-teal text-white dark:from-gold-bright dark:to-gold-muted dark:text-charcoal-dark shadow-lg shadow-jewel-teal/30 scale-110"
                       : "text-slate-400 hover:text-emerald-medium dark:hover:text-gold-bright hover:bg-cream-darker dark:hover:bg-charcoal-light/20"
                   }`}
                   title={title}

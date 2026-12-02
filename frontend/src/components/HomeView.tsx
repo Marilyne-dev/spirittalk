@@ -279,13 +279,9 @@ export default function HomeView({
   return (
     <div className="space-y-12 animate-fade-in pb-12">
       {/* Hero Welcome Profile Section (Custom visual style depending on faith) */}
-      <section className={`flex flex-col md:flex-row items-center gap-6 p-6 rounded-3xl border transition-all ${
-        userReligion === 'Chrétienne'
-          ? 'bg-gradient-to-r from-emerald-medium/15 to-emerald-light/5 border-emerald-medium/10'
-          : userReligion === 'Musulmane'
-          ? 'bg-gradient-to-r from-gold-bright/10 to-gold-muted/5 border-gold-muted/20'
-          : 'bg-gradient-to-r from-emerald-medium/10 to-gold-bright/5 border-emerald-medium/5'
-      }`}>
+      <section className="relative overflow-hidden flex flex-col md:flex-row items-center gap-6 p-6 md:p-8 rounded-3xl border border-gold-muted/30 shadow-[0_24px_50px_rgba(13,43,33,0.28)] bg-gradient-to-br from-emerald-deep via-emerald-medium to-[#17573c] text-white">
+        <div className="absolute -top-16 -right-16 w-56 h-56 bg-gold-bright/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="absolute -bottom-20 -left-10 w-56 h-56 bg-jewel-teal/25 rounded-full blur-3xl pointer-events-none"></div>
         <div className="relative shrink-0">
           <div className="w-24 h-24 md:w-28 md:h-28 rounded-full overflow-hidden border-4 border-gold-muted/80 shadow-lg bg-emerald-medium/10">
             <img
@@ -302,10 +298,10 @@ export default function HomeView({
         
         <div className="space-y-3 text-center md:text-left flex-grow">
           <div className="space-y-1">
-            <h2 className="font-serif text-2xl md:text-3xl font-bold text-emerald-deep dark:text-cream-base tracking-tight">
+            <h2 className="font-serif text-2xl md:text-3xl font-bold text-white tracking-tight relative">
               Que la paix soit avec vous, {user?.name || "Seeker"}
             </h2>
-            <p className="font-serif text-sm italic text-slate-600 dark:text-cream-base/70 max-w-xl leading-relaxed">
+            <p className="font-serif text-sm italic text-white/75 max-w-xl leading-relaxed relative">
               {userReligion === 'Chrétienne' ? (
                 `"Demandez, et l'on vous donnera; cherchez, et vous trouverez; frappez, et l'on vous ouvrira." — Matthieu 7:7`
               ) : userReligion === 'Musulmane' ? (
@@ -317,14 +313,14 @@ export default function HomeView({
           </div>
           
           <div className="flex flex-wrap justify-center md:justify-start gap-2 pt-1">
-            <span className="px-3 py-1 rounded-full bg-emerald-medium/10 text-emerald-medium dark:text-emerald-fixed text-xs font-semibold uppercase tracking-wider border border-emerald-medium/20">
+            <span className="px-3 py-1 rounded-full bg-white/10 text-white text-xs font-semibold uppercase tracking-wider border border-white/25 backdrop-blur-sm">
               Cabinet: {userReligion}
             </span>
-            <span className="px-3 py-1 rounded-full bg-gold-bright/20 text-gold-deep dark:text-gold-bright text-xs font-semibold uppercase tracking-wider border border-gold-muted/20 flex items-center gap-1">
+            <span className="px-3 py-1 rounded-full bg-gold-bright/25 text-gold-bright text-xs font-semibold uppercase tracking-wider border border-gold-bright/40 flex items-center gap-1 backdrop-blur-sm">
               <Sparkles className="w-3.5 h-3.5 animate-pulse" />
               Niveau: Explorateur
             </span>
-            <span className="px-3 py-1 rounded-full bg-emerald-fixed/30 text-emerald-deep dark:bg-charcoal-light dark:text-cream-base/80 text-xs font-mono font-medium">
+            <span className="px-3 py-1 rounded-full bg-jewel-teal/30 text-white text-xs font-mono font-medium border border-jewel-teal/40 backdrop-blur-sm">
               {xp} XP
             </span>
           </div>
@@ -345,7 +341,7 @@ export default function HomeView({
           </button>
         </div>
         
-        <div className="glass-panel rounded-2xl p-6 md:p-8 text-center border border-cream-darker dark:border-charcoal-light/10 shadow-[0_12px_36px_rgba(13,43,33,0.04)] relative overflow-hidden bg-[#F2E8CF]/15 dark:bg-[#F2E8CF]/5">
+        <div className="rounded-2xl p-6 md:p-8 text-center border border-gold-muted/40 shadow-[0_18px_44px_rgba(217,164,65,0.18)] relative overflow-hidden bg-gradient-to-br from-[#FBF3D9] via-[#F8EECB] to-[#F1DFAE] dark:from-charcoal-card dark:via-charcoal-card dark:to-charcoal-card dark:border-charcoal-light/10">
           <div className="absolute top-0 right-0 w-32 h-32 bg-gold-bright/10 rounded-full blur-2xl pointer-events-none"></div>
           
           <span className="text-[10px] font-mono tracking-[0.25em] uppercase text-emerald-light dark:text-emerald-fixed mb-4 block font-bold">
@@ -395,6 +391,11 @@ export default function HomeView({
           <div className="space-y-4">
             {filteredPlans.map((plan) => {
               const isFinished = plan.currentChapter === plan.totalChapters;
+              const accent = plan.category === 'Paix'
+                ? { chip: 'bg-gradient-to-br from-jewel-teal to-emerald-medium text-white shadow-md shadow-jewel-teal/30', bar: 'from-jewel-teal to-emerald-medium' }
+                : plan.category === 'Sagesse'
+                ? { chip: 'bg-gradient-to-br from-jewel-violet to-[#5b4a8a] text-white shadow-md shadow-jewel-violet/30', bar: 'from-jewel-violet to-[#5b4a8a]' }
+                : { chip: 'bg-gradient-to-br from-jewel-rose to-[#c24d68] text-white shadow-md shadow-jewel-rose/30', bar: 'from-jewel-rose to-[#c24d68]' };
               
               return (
                 <div
@@ -402,13 +403,7 @@ export default function HomeView({
                   className="p-5 bg-white dark:bg-charcoal-card rounded-xl border border-cream-darker dark:border-charcoal-light/10 shadow-sm hover:shadow-md transition-shadow flex items-center justify-between group"
                 >
                   <div className="flex items-center gap-4 flex-grow mr-4">
-                    <div className={`w-12 h-12 rounded-xl shrink-0 flex items-center justify-center ${
-                      plan.id.includes('peace') 
-                        ? 'bg-emerald-fixed/60 text-emerald-deep' 
-                        : plan.id.includes('wisdom')
-                        ? 'bg-gold-bright/30 text-gold-deep'
-                        : 'bg-emerald-medium/10 text-emerald-medium dark:text-emerald-fixed'
-                    }`}>
+                    <div className={`w-12 h-12 rounded-xl shrink-0 flex items-center justify-center ${accent.chip}`}>
                       <BookOpen className="w-5 h-5" />
                     </div>
                     
@@ -431,7 +426,7 @@ export default function HomeView({
                       {/* Linear progress bar */}
                       <div className="w-full bg-cream-darker dark:bg-charcoal-light/30 h-1 rounded-full overflow-hidden">
                         <div
-                          className="bg-emerald-medium dark:bg-emerald-fixed h-full transition-all duration-300"
+                          className={`bg-gradient-to-r ${accent.bar} h-full transition-all duration-300`}
                           style={{ width: `${plan.progress}%` }}
                         ></div>
                       </div>
@@ -466,7 +461,7 @@ export default function HomeView({
             Défi Théologique du Jour
           </h3>
           
-          <div className="glass-panel rounded-xl p-6 border border-cream-darker dark:border-charcoal-light/10 flex flex-col justify-between relative overflow-hidden bg-white/40 dark:bg-charcoal-card/40 h-full min-h-[260px]">
+          <div className="rounded-xl p-6 border border-jewel-violet/25 dark:border-charcoal-light/10 flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-jewel-violet/15 via-white/70 to-gold-bright/20 dark:from-jewel-violet/20 dark:via-charcoal-card dark:to-charcoal-card shadow-[0_16px_40px_rgba(124,106,174,0.15)] h-full min-h-[260px]">
             <div className="absolute -top-10 -right-10 w-36 h-36 bg-emerald-medium/10 rounded-full blur-2xl pointer-events-none"></div>
             
             <div className="space-y-4">
@@ -516,7 +511,7 @@ export default function HomeView({
 
             <button
               onClick={onOpenQuiz}
-              className="w-full mt-6 py-3.5 bg-emerald-medium text-white dark:bg-emerald-fixed dark:text-charcoal-dark font-sans text-xs uppercase tracking-widest font-bold rounded-xl hover:bg-emerald-deep dark:hover:bg-emerald-light transition-colors shadow-md flex items-center justify-center gap-2"
+              className="w-full mt-6 py-3.5 bg-gradient-to-r from-jewel-violet to-emerald-medium text-white font-sans text-xs uppercase tracking-widest font-bold rounded-xl hover:opacity-95 transition-all shadow-lg shadow-jewel-violet/25 flex items-center justify-center gap-2"
             >
               <span>Commencer le Quiz</span>
               <Play className="w-3 h-3 fill-current" />

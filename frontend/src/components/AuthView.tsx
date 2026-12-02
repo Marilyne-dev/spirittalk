@@ -141,9 +141,11 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
   return (
     <div className="min-h-screen bg-[#FDFBF7] text-[#1E293B] font-sans flex flex-col selection:bg-emerald-medium/20 select-none">
       
+      <div className="h-1.5 shrink-0 bg-gradient-to-r from-gold-bright via-jewel-teal to-jewel-violet relative z-20"></div>
+
       {/* Dynamic Background Accents */}
-      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gold-bright/5 rounded-full blur-3xl pointer-events-none z-0"></div>
-      <div className="fixed bottom-0 left-0 w-[500px] h-[500px] bg-emerald-medium/5 rounded-full blur-3xl pointer-events-none z-0"></div>
+      <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gold-bright/10 rounded-full blur-3xl pointer-events-none z-0"></div>
+      <div className="fixed bottom-0 left-0 w-[500px] h-[500px] bg-jewel-teal/10 rounded-full blur-3xl pointer-events-none z-0"></div>
 
       {/* Landing Navigation Header */}
       <header className="sticky top-0 w-full z-50 h-20 bg-white/80 backdrop-blur-md border-b border-cream-darker flex items-center justify-between px-6 md:px-12">
@@ -205,14 +207,14 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
         <section ref={accueilRef} className="min-h-[calc(100vh-80px)] grid grid-cols-1 lg:grid-cols-12 overflow-hidden border-b border-cream-darker">
           
           {/* Left Hand Column: Login & Registration form */}
-          <div className="lg:col-span-5 p-8 md:p-12 xl:p-16 flex flex-col justify-center bg-white border-r border-cream-darker relative">
+          <div className="lg:col-span-5 p-8 md:p-12 xl:p-16 flex flex-col justify-center bg-gradient-to-b from-white via-[#FDFBF7] to-gold-bright/10 border-r border-cream-darker relative">
             <div className="max-w-md mx-auto w-full space-y-8">
               
               {/* Branding and Greeting */}
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-emerald-medium/10 flex items-center justify-center text-emerald-deep border border-emerald-medium/10">
-                    <Compass className="w-6 h-6 text-emerald-medium" />
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-medium to-jewel-teal flex items-center justify-center shadow-lg shadow-jewel-teal/30 border border-transparent">
+                    <Compass className="w-6 h-6 text-gold-bright" />
                   </div>
                   <div>
                     <h2 className="font-serif text-3xl font-extrabold tracking-tight text-emerald-deep leading-none">
@@ -234,7 +236,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                   }}
                   className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
                     isLogin
-                      ? 'bg-emerald-medium text-white shadow-md'
+                      ? 'bg-gradient-to-r from-emerald-medium to-jewel-teal text-white shadow-md shadow-jewel-teal/25'
                       : 'text-slate-400 hover:text-slate-700'
                   }`}
                 >
@@ -247,7 +249,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                   }}
                   className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
                     !isLogin
-                      ? 'bg-emerald-medium text-white shadow-md'
+                      ? 'bg-gradient-to-r from-emerald-medium to-jewel-teal text-white shadow-md shadow-jewel-teal/25'
                       : 'text-slate-400 hover:text-slate-700'
                   }`}
                 >
@@ -416,7 +418,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full mt-6 py-4 bg-emerald-deep hover:bg-emerald-medium text-white font-sans text-xs uppercase tracking-widest font-extrabold rounded-xl transition-all shadow-lg flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
+                  className="w-full mt-6 py-4 btn-spirit text-white font-sans text-xs uppercase tracking-widest font-extrabold rounded-xl transition-all shadow-lg shadow-emerald-medium/30 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
                 >
                   <span>{loading ? "Authentification..." : isLogin ? "Se Connecter" : "Rejoindre l'Union Spirituelle"}</span>
                   {!loading && <ChevronRight className="w-4 h-4" />}
@@ -465,7 +467,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                   transition: 'opacity 1.2s ease-in-out',
                 }}
               >
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/20"></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-emerald-deep/95 via-black/45 to-jewel-teal/25"></div>
               </div>
             ))}
 
@@ -542,7 +544,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
         </section>
 
         {/* SECTION 2: LES FONCTIONNALITÉS */}
-        <section ref={featuresRef} className="py-24 bg-white border-b border-cream-darker scroll-mt-20">
+        <section ref={featuresRef} className="py-24 bg-gradient-to-b from-white via-[#FDFBF7] to-gold-bright/10 border-b border-cream-darker scroll-mt-20">
           <div className="max-w-7xl mx-auto px-6 md:px-12 space-y-16">
             
             {/* Header */}
@@ -917,7 +919,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
       </div>
 
       {/* FOOTER */}
-      <footer className="bg-[#1D3557] text-white py-12 border-t border-white/5 relative z-10">
+      <footer className="bg-gradient-to-r from-emerald-deep via-[#123B2A] to-[#1D3557] text-white py-12 border-t border-white/5 relative z-10">
         <div className="max-w-7xl mx-auto px-6 md:px-12 flex flex-col md:flex-row justify-between items-center gap-6 text-center md:text-left">
           <div className="space-y-1">
             <h3 className="font-serif text-lg font-bold text-gold-bright">SpiritTalk Sanctuary</h3>
