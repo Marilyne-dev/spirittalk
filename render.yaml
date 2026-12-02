@@ -1,0 +1,101 @@
+# =============================================================================
+# SpiritTalk — Blueprint Render
+# Crée le service web du backend Laravel (Docker, plan GRATUIT).
+#
+# Utilisation (dans le compte Render de Marilyne) :
+#   New -> Blueprint -> connecter le dépôt GitHub Marilyne-dev/spirittalk
+#   -> Render lit ce fichier, crée le service "spirittalk-api"
+#   -> saisir les variables marquées "sync: false" (secrets, jamais commités)
+#
+# VOLONTAIREMENT ABSENT : aucune base de données Render n'est déclarée ici.
+# Le PostgreSQL gratuit de Render EXPIRE 30 jours après sa création
+# (documentation officielle Render), ce qui le rend inutilisable en durable.
+# La base est externe et gratuite : TiDB Cloud Starter (compatible MySQL) —
+# voir ~/workspace/projets/spirittalk-migration-render.md et
+# backend/.env.render.example pour le détail des variables DB_*.
+#
+# Limites connues du plan gratuit Render (à connaître, pas bloquantes) :
+#   - le service s'endort après ~15 min sans trafic (réveil ~1 min) ;
+#   - le disque est éphémère : les fichiers téléversés (chansons, logos)
+#     disparaissent à chaque redéploiement/redémarrage complet.
+# =============================================================================
+
+services:
+  - type: web
+    name: spirittalk-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /up
+    envVars:
+      # --- Application ---
+      - key: APP_NAME
+        value: SpiritTalk
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_LOCALE
+        value: fr
+      - key: APP_FALLBACK_LOCALE
+        value: fr
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: warning
+      # URL publique du service (à adapter si Render attribue un autre nom)
+      - key: APP_URL
+        sync: false
+      # Générée une seule fois (php artisan key:generate --show), puis figée
+      - key: APP_KEY
+        sync: false
+
+      # --- Base de données : TiDB Cloud Starter (MySQL compatible, gratuit) ---
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_DATABASE
+        value: spirittalk
+      # Certificat CA de l'image Docker, requis par le TLS de TiDB
+      - key: MYSQL_ATTR_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: DB_HOST
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+
+      # --- Sessions / cache / files d'attente (tables des migrations) ---
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: FILESYSTEM_DISK
+        value: local
+      - key: BROADCAST_CONNECTION
+        value: log
+
+      # --- Chat IA (OpenRouter ; le code lit GROQ_API_KEY) ---
+      - key: GROQ_API_KEY
+        sync: false
+
+      # --- Pusher (temps réel) ---
+      - key: PUSHER_APP_CLUSTER
+        value: eu
+      - key: PUSHER_APP_ID
+        sync: false
+      - key: PUSHER_APP_KEY
+        sync: false
+      - key: PUSHER_APP_SECRET
+        sync: false
+
+      # --- Seeders au démarrage (laisser à false sauf premier lancement) ---
+      - key: RUN_SEEDERS
+        value: "false"
