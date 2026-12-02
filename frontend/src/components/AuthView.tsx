@@ -562,10 +562,10 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                 </div>
                 <h3 className="font-serif text-lg font-bold text-emerald-deep">Espace Chrétien Dédié</h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Lisez la Bible Louis Segond en texte intégral. Suivez des plans d'études thématiques adaptés (patience, pardon, paix) et progressez par chapitres.
+                  Lisez la Bible en texte intégral (traduction Bible du Semeur). Suivez des plans d'études thématiques adaptés (patience, pardon, paix) et progressez par chapitres.
                 </p>
                 <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-medium flex items-center gap-1">
-                  <span>Sainte Bible LSG</span>
+                  <span>Sainte Bible BDS</span>
                   <Check className="w-3.5 h-3.5" />
                 </div>
               </motion.div>

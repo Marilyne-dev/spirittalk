@@ -323,7 +323,7 @@ export default function SearchView({ onBookmark, onNavigateToChatWithQuery }: Se
                 }`}
               >
                 <Book className="w-3.5 h-3.5" />
-                <span>Sainte Bible (LSG)</span>
+                <span>Sainte Bible (BDS)</span>
               </button>
               
               <button
@@ -624,7 +624,7 @@ export default function SearchView({ onBookmark, onNavigateToChatWithQuery }: Se
                 }`}
               >
                 <Book className="w-3.5 h-3.5" />
-                <span>Sainte Bible (Louis Segond)</span>
+                <span>Sainte Bible (Bible du Semeur)</span>
               </button>
               <button
                 onClick={() => setReaderSource('Coran')}
@@ -737,7 +737,7 @@ export default function SearchView({ onBookmark, onNavigateToChatWithQuery }: Se
                   }
                 </h3>
                 <p className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
-                  {readerSource === 'Bible' ? 'Sainte Bible - Louis Segond (LSG)' : 'Saint Coran - Traduction Hamidullah'}
+                  {readerSource === 'Bible' ? 'Sainte Bible - Bible du Semeur (BDS)' : 'Saint Coran - Traduction Hamidullah'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
