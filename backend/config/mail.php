@@ -12,9 +12,15 @@ return [
     | the message. All additional mailers can be configured within the
     | "mailers" array. Examples of each type of mailer are provided.
     |
+    | Par défaut, les e-mails partent par l'API HTTP de Brevo dès que la
+    | variable BREVO_API_KEY est présente : l'offre gratuite de Render bloque
+    | les connexions SMTP sortantes (ports 587/465 en timeout), alors que
+    | l'API Brevo passe par le port 443. Sans cette clé, on retombe sur le
+    | mailer désigné par MAIL_MAILER (comportement d'origine).
+    |
     */
 
-    'default' => env('MAIL_MAILER', 'log'),
+    'default' => env('BREVO_API_KEY') ? 'brevo-api' : env('MAIL_MAILER', 'log'),
 
     /*
     |--------------------------------------------------------------------------
@@ -47,6 +53,11 @@ return [
             'password' => env('MAIL_PASSWORD'),
             'timeout' => null,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+        ],
+
+        'brevo-api' => [
+            'transport' => 'brevo-api',
+            'api_key' => env('BREVO_API_KEY'),
         ],
 
         'ses' => [
