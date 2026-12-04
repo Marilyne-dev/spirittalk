@@ -260,3 +260,11 @@ Route::get('/chorales/{choraleId}/chansons', [App\Http\Controllers\ChansonContro
 Route::post('/chansons', [App\Http\Controllers\ChansonController::class, 'store']);
 Route::post('/chansons/{id}/download', [App\Http\Controllers\ChansonController::class, 'download']);
 Route::post('/chansons/{id}/ecouter', [App\Http\Controllers\ChansonController::class, 'ecouter']);
+// ── Paiements FedaPay — déblocage « Premium » à 200 FCFA (sandbox par défaut) ──
+// Le webhook est public (appelé par les serveurs FedaPay) ; le déblocage n'est
+// accordé qu'après revérification du statut réel via l'API FedaPay.
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/payments/status', [\App\Http\Controllers\PaymentController::class, 'status']);
+    Route::post('/payments/fedapay/checkout', [\App\Http\Controllers\PaymentController::class, 'checkout']);
+});
+Route::post('/payments/fedapay/webhook', [\App\Http\Controllers\PaymentController::class, 'webhook']);

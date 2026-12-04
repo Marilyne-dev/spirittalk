@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useEffect, useRef, startTransition } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Home, Sparkles, Search, User, Award, Moon, Sun, Bell, Users, MessageCircle, Phone, PhoneOff, Music, Video } from 'lucide-react';
+import { Home, Sparkles, Search, User, Award, Moon, Sun, Bell, Users, MessageCircle, Phone, PhoneOff, Music, Video, Crown } from 'lucide-react';
 import { ChatMessage, Bookmark, Note, InspirationCard, Religion, CommunityPost, Friend, DirectMessage, SpiritNotification } from './types';
 import HomeView from './components/HomeView';
 import ChatView from './components/ChatView';
@@ -10,6 +10,7 @@ import CommunityView from './components/CommunityView';
 import InboxView from './components/InboxView';
 import ChoirView from './components/ChoirView';
 import VideoView from './components/Videoview';
+import PricingView from './components/PricingView';
 import QuizModal from './components/QuizModal';
 import InspirationModal from './components/InspirationModal';
 import AuthView from './components/AuthView';
@@ -215,7 +216,7 @@ export default function App() {
     })();
   }, []);
 
-  const [currentTab, setCurrentTab] = useState<'home' | 'community' | 'inbox' | 'chat' | 'search' | 'profile' | 'choir' | 'videos'>('home');
+  const [currentTab, setCurrentTab] = useState<'home' | 'community' | 'inbox' | 'chat' | 'search' | 'profile' | 'choir' | 'videos' | 'pricing'>('home');
   const [darkMode, setDarkMode] = useState<boolean>(false);
   // Ajoute cet état après les autres useState
     const [showNotifications, setShowNotifications] = useState(false);
@@ -303,6 +304,23 @@ export default function App() {
   const [selectedInspiration, setSelectedInspiration] = useState<InspirationCard | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
 
+  // Retour depuis la page de paiement FedaPay : FedaPay redirige vers le site
+  // avec ?id=<transaction>&status=<statut>. On mémorise le retour, on nettoie
+  // l'URL et on ouvre la page Tarifs, qui revérifie l'état réel côté serveur
+  // (le statut dans l'URL n'est jamais cru sur parole).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const returnId = params.get('id');
+    const returnStatus = params.get('status');
+    if (returnId && returnStatus) {
+      try {
+        sessionStorage.setItem('spirittalk_payment_return', JSON.stringify({ id: returnId, status: returnStatus }));
+      } catch { /* stockage indisponible */ }
+      window.history.replaceState({}, '', window.location.pathname);
+      setCurrentTab('pricing');
+    }
+  }, []);
+
   // Persistance locale : toujours sous la clé du compte connecté, et
   // uniquement si les états en mémoire appartiennent bien à ce compte
   // (évite d'écrire les données du compte précédent lors d'un changement
@@ -360,6 +378,7 @@ export default function App() {
     apiService.getBookmarks().then(list => { if (Array.isArray(list)) setBookmarks(list); }).catch(() => {});
     apiService.getNotes().then(list => { if (Array.isArray(list)) setNotes(list); }).catch(() => {});
   }, [user]);
+
 
   useEffect(() => {
     if (darkMode) {
@@ -1213,6 +1232,7 @@ export default function App() {
                 { tab: 'videos', icon: <Video className="w-5 h-5" />, title: 'Vidéos' },
                 { tab: 'search', icon: <Search className="w-5 h-5" />, title: 'Rechercher' },
                 { tab: 'profile', icon: <User className="w-5 h-5" />, title: 'Mon Profil' },
+                { tab: 'pricing', icon: <Crown className="w-5 h-5" />, title: 'Tarifs & Premium' },
               ].map(({ tab, icon, title, badge }) => (
                 <button
                   key={tab}
@@ -1328,6 +1348,9 @@ export default function App() {
                       {currentTab === 'search' && (
                         <SearchView onBookmark={handleAddBookmark} onNavigateToChatWithQuery={handleNavigateToChatWithQuery} />
                       )}
+                      {currentTab === 'pricing' && (
+                        <PricingView user={user} />
+                      )}
                       {currentTab === 'profile' && (
                         <ProfileView user={user} xp={xp} streak={streak} bookmarks={bookmarks} notes={notes} onCheckIn={handleCheckIn} onRemoveBookmark={handleRemoveBookmark} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} onNavigateToChatWithQuery={handleNavigateToChatWithQuery} hasCheckedInToday={hasCheckedInToday} onUpdateProfile={handleUpdateProfile} onLogout={handleLogout} />
                       )}
@@ -1345,6 +1368,7 @@ export default function App() {
              { tab: 'videos', icon: <Video className="w-5 h-5 mb-1" />, label: 'Vidéos' },
               { tab: 'chat', icon: <Sparkles className="w-5 h-5 mb-1" />, label: 'IA' },
               { tab: 'profile', icon: <User className="w-5 h-5 mb-1" />, label: 'Profil' },
+              { tab: 'pricing', icon: <Crown className="w-5 h-5 mb-1" />, label: 'Tarifs' },
             ].map(({ tab, icon, label, badge }) => (
               <button
                 key={tab}
