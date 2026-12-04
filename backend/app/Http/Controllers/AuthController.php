@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\PasswordResetMail;
+use App\Mail\WelcomeMail;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller {
@@ -29,6 +34,14 @@ class AuthController extends Controller {
         ]);
 
         $token = $user->createToken('spirittalktoken')->plainTextToken;
+
+        // E-mail de bienvenue : un échec d'envoi (SMTP non configuré, etc.)
+        // ne doit jamais bloquer la création du compte.
+        try {
+            Mail::to($user->email)->send(new WelcomeMail($user));
+        } catch (\Throwable $e) {
+            \Log::warning('SpiritTalk: e-mail de bienvenue non envoyé: ' . $e->getMessage());
+        }
 
         return response(['user' => $user, 'token' => $token], 201);
     }
@@ -89,6 +102,95 @@ class AuthController extends Controller {
     public function logout(Request $request) {
         $request->user()->currentAccessToken()->delete();
         return response()->json(['message' => 'Déconnexion réussie']);
+    }
+
+    /**
+     * Changement de mot de passe par l'utilisateur connecté.
+     * Exige le mot de passe actuel et persiste réellement le nouveau.
+     */
+    public function changePassword(Request $request) {
+        $fields = $request->validate([
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:8',
+        ]);
+
+        $user = $request->user();
+
+        if (!Hash::check($fields['current_password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => ['Le mot de passe actuel est incorrect.'],
+            ]);
+        }
+
+        $user->forceFill(['password' => bcrypt($fields['password'])])->save();
+
+        return response()->json(['message' => 'Mot de passe mis à jour avec succès.']);
+    }
+
+    /**
+     * Demande de réinitialisation (« Mot de passe oublié »).
+     * Réponse générique dans tous les cas (ne révèle pas si l'e-mail existe).
+     * Le jeton (haché en base) est envoyé par e-mail avec un lien vers le site.
+     */
+    public function forgotPassword(Request $request) {
+        $fields = $request->validate([
+            'email' => 'required|string|email',
+        ]);
+
+        $user = User::where('email', $fields['email'])->first();
+
+        if ($user) {
+            $plainToken = Str::random(64);
+
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $user->email],
+                ['token' => Hash::make($plainToken), 'created_at' => now()]
+            );
+
+            $frontendUrl = rtrim((string) env('FRONTEND_URL', 'https://spirittalk.vercel.app'), '/');
+            $resetUrl = $frontendUrl . '/?reset_token=' . urlencode($plainToken) . '&email=' . urlencode($user->email);
+
+            try {
+                Mail::to($user->email)->send(new PasswordResetMail($user, $resetUrl));
+            } catch (\Throwable $e) {
+                \Log::warning('SpiritTalk: e-mail de réinitialisation non envoyé: ' . $e->getMessage());
+            }
+        }
+
+        return response()->json([
+            'message' => 'Si un compte existe pour cette adresse e-mail, un lien de réinitialisation vient de lui être envoyé.',
+        ]);
+    }
+
+    /**
+     * Réinitialisation effective du mot de passe avec le jeton reçu par e-mail.
+     * Jeton valable 60 minutes, usage unique ; toutes les sessions sont fermées.
+     */
+    public function resetPassword(Request $request) {
+        $fields = $request->validate([
+            'email' => 'required|string|email',
+            'token' => 'required|string',
+            'password' => 'required|string|min:8',
+        ]);
+
+        $record = DB::table('password_reset_tokens')->where('email', $fields['email'])->first();
+
+        $expired = !$record || !$record->created_at
+            || now()->diffInMinutes(\Illuminate\Support\Carbon::parse($record->created_at)) > 60;
+
+        if ($expired || !Hash::check($fields['token'], $record->token)) {
+            throw ValidationException::withMessages([
+                'token' => ['Ce lien de réinitialisation est invalide ou a expiré. Demandez-en un nouveau.'],
+            ]);
+        }
+
+        $user = User::where('email', $fields['email'])->firstOrFail();
+        $user->forceFill(['password' => bcrypt($fields['password'])])->save();
+
+        DB::table('password_reset_tokens')->where('email', $fields['email'])->delete();
+        $user->tokens()->delete();
+
+        return response()->json(['message' => 'Mot de passe réinitialisé. Vous pouvez vous reconnecter.']);
     }
 
     public function profile(Request $request) {
