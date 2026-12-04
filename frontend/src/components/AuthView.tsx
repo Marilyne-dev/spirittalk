@@ -79,6 +79,27 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
   const [isSubmittingContact, setIsSubmittingContact] = useState(false);
   const [showContactSuccess, setShowContactSuccess] = useState(false);
 
+  // Mot de passe oublié : demande du lien par e-mail
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotState, setForgotState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [forgotError, setForgotError] = useState<string | null>(null);
+
+  // Réinitialisation : paramètres du lien reçu par e-mail (?reset_token=&email=)
+  const [resetParams] = useState<{ token: string; email: string } | null>(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const token = p.get('reset_token');
+      const em = p.get('email');
+      return token && em ? { token, email: em } : null;
+    } catch { return null; }
+  });
+  const [showReset, setShowReset] = useState<boolean>(!!resetParams);
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [resetConfirmValue, setResetConfirmValue] = useState('');
+  const [resetState, setResetState] = useState<'idle' | 'sending' | 'done'>('idle');
+  const [resetError, setResetError] = useState<string | null>(null);
+
   // Refs for smooth scroll
   const accueilRef = useRef<HTMLDivElement>(null);
   const featuresRef = useRef<HTMLDivElement>(null);
@@ -125,23 +146,134 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
     }
   };
 
-  const handleContactSubmit = (e: React.FormEvent) => {
+  const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmittingContact(true);
-
-    setTimeout(() => {
-      setIsSubmittingContact(false);
+    try {
+      await apiService.sendContactMessage({
+        name: contactName,
+        email: contactEmail,
+        subject: contactSubject,
+        message: contactMessage,
+      });
       setShowContactSuccess(true);
       setContactName("");
       setContactEmail("");
       setContactMessage("");
-    }, 1500);
+    } catch {
+      alert("Votre message n'a pas pu être envoyé. Vérifiez votre connexion et réessayez.");
+    } finally {
+      setIsSubmittingContact(false);
+    }
+  };
+
+  const handleForgotSubmit = async () => {
+    if (!forgotEmail.trim()) {
+      setForgotError("Saisissez votre adresse e-mail.");
+      return;
+    }
+    setForgotError(null);
+    setForgotState('sending');
+    try {
+      await apiService.forgotPassword(forgotEmail.trim());
+      setForgotState('sent');
+    } catch (err: any) {
+      setForgotState('idle');
+      setForgotError(err?.message || "Impossible d'envoyer le lien. Réessayez.");
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetParams) return;
+    if (resetPasswordValue.length < 8) {
+      setResetError("Le mot de passe doit contenir au moins 8 caractères.");
+      return;
+    }
+    if (resetPasswordValue !== resetConfirmValue) {
+      setResetError("Les deux mots de passe ne correspondent pas.");
+      return;
+    }
+    setResetError(null);
+    setResetState('sending');
+    try {
+      await apiService.resetPassword(resetParams.email, resetParams.token, resetPasswordValue);
+      setResetState('done');
+    } catch (err: any) {
+      setResetState('idle');
+      setResetError(err?.message || "Ce lien est invalide ou a expiré. Demandez-en un nouveau.");
+    }
+  };
+
+  const closeReset = () => {
+    setShowReset(false);
+    try { window.history.replaceState({}, '', window.location.pathname); } catch {}
   };
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] text-[#1E293B] font-sans flex flex-col selection:bg-emerald-medium/20 select-none">
       
       <div className="h-1.5 shrink-0 bg-gradient-to-r from-gold-bright via-jewel-teal to-jewel-violet relative z-20"></div>
+
+      {/* Réinitialisation du mot de passe (lien reçu par e-mail) */}
+      {showReset && resetParams && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4">
+            <h3 className="font-serif text-lg font-bold text-[#0d2b21]">Nouveau mot de passe</h3>
+            {resetState === 'done' ? (
+              <>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Votre mot de passe a été réinitialisé. Vous pouvez maintenant vous connecter avec le nouveau mot de passe.
+                </p>
+                <button
+                  type="button"
+                  onClick={closeReset}
+                  className="w-full py-3 btn-spirit text-white text-xs uppercase tracking-widest font-extrabold rounded-xl"
+                >
+                  Se connecter
+                </button>
+              </>
+            ) : (
+              <form onSubmit={handleResetSubmit} className="space-y-3">
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Pour le compte <strong>{resetParams.email}</strong>, choisissez un nouveau mot de passe (8 caractères minimum).
+                </p>
+                <input
+                  type="password"
+                  required
+                  value={resetPasswordValue}
+                  onChange={(e) => setResetPasswordValue(e.target.value)}
+                  placeholder="Nouveau mot de passe"
+                  className="w-full bg-cream-base/50 border border-cream-darker rounded-xl px-4 py-3 text-xs focus:ring-1 focus:ring-emerald-medium focus:outline-none"
+                />
+                <input
+                  type="password"
+                  required
+                  value={resetConfirmValue}
+                  onChange={(e) => setResetConfirmValue(e.target.value)}
+                  placeholder="Confirmer le mot de passe"
+                  className="w-full bg-cream-base/50 border border-cream-darker rounded-xl px-4 py-3 text-xs focus:ring-1 focus:ring-emerald-medium focus:outline-none"
+                />
+                {resetError && <p className="text-[11px] text-red-500">{resetError}</p>}
+                <button
+                  type="submit"
+                  disabled={resetState === 'sending'}
+                  className="w-full py-3 btn-spirit text-white text-xs uppercase tracking-widest font-extrabold rounded-xl disabled:opacity-50"
+                >
+                  {resetState === 'sending' ? 'Réinitialisation...' : 'Réinitialiser mon mot de passe'}
+                </button>
+                <button
+                  type="button"
+                  onClick={closeReset}
+                  className="w-full text-[10px] font-bold text-slate-400 hover:underline"
+                >
+                  Annuler
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Dynamic Background Accents */}
       <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gold-bright/10 rounded-full blur-3xl pointer-events-none z-0"></div>
@@ -388,7 +520,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                     {isLogin && (
                       <button
                         type="button"
-                        onClick={() => alert("Pour réinitialiser votre mot de passe, contactez le support dans la section dédiée ci-dessous.")}
+                        onClick={() => { setShowForgot(true); setForgotEmail(email); setForgotState('idle'); setForgotError(null); }}
                         className="text-[10px] font-bold text-emerald-medium hover:underline"
                       >
                         Oublié ?
@@ -414,6 +546,48 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                     </button>
                   </div>
                 </div>
+
+                {/* Mot de passe oublié : demande du lien de réinitialisation */}
+                {isLogin && showForgot && (
+                  <div className="space-y-2 pt-1">
+                    {forgotState === 'sent' ? (
+                      <p className="text-[11px] leading-relaxed bg-emerald-medium/10 border border-emerald-medium/25 text-emerald-deep rounded-xl px-3.5 py-3">
+                        Si un compte existe pour cette adresse, un lien de réinitialisation vient d'être envoyé par e-mail. Pensez à vérifier vos courriers indésirables.
+                      </p>
+                    ) : (
+                      <>
+                        <label className="text-[10px] uppercase font-extrabold tracking-widest text-slate-400 block">
+                          Réinitialiser le mot de passe
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            type="email"
+                            value={forgotEmail}
+                            onChange={(e) => setForgotEmail(e.target.value)}
+                            placeholder="Votre adresse e-mail"
+                            className="flex-1 min-w-0 bg-cream-base/50 border border-cream-darker rounded-xl px-4 py-3 text-xs focus:ring-1 focus:ring-emerald-medium text-[#1E293B] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleForgotSubmit}
+                            disabled={forgotState === 'sending'}
+                            className="shrink-0 px-4 py-3 bg-emerald-medium text-white text-[10px] uppercase tracking-widest font-extrabold rounded-xl hover:bg-emerald-deep transition-all disabled:opacity-50"
+                          >
+                            {forgotState === 'sending' ? 'Envoi...' : 'Envoyer le lien'}
+                          </button>
+                        </div>
+                        {forgotError && <p className="text-[11px] text-red-500">{forgotError}</p>}
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowForgot(false)}
+                      className="text-[10px] font-bold text-slate-400 hover:underline"
+                    >
+                      Retour à la connexion
+                    </button>
+                  </div>
+                )}
 
                 <button
                   type="submit"
