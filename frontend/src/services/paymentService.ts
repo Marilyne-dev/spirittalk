@@ -1,9 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Paiements FedaPay — déblocage « Premium » (200 FCFA, paiement unique).
+// Contributions de soutien FedaPay — montant libre (minimum 50 FCFA).
 // Le frontend ne connaît JAMAIS la clé FedaPay : il demande au backend
-// Laravel de créer la transaction, puis redirige vers la page de paiement
-// hébergée par FedaPay. Le déblocage est confirmé côté serveur (webhook +
-// revérification via l'API FedaPay), puis relu ici via /payments/status.
+// Laravel de créer la transaction avec le montant choisi par
+// l'utilisateur (validé côté serveur), puis redirige vers la page de
+// paiement hébergée par FedaPay. La contribution est confirmée côté
+// serveur (webhook + revérification via l'API FedaPay), puis relue ici
+// via /payments/status.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const API_BASE_URL = ((import.meta as any).env?.VITE_API_URL || 'http://localhost:8000/api').replace(/\/$/, '');
@@ -31,12 +33,17 @@ export interface PaymentRecord {
 }
 
 export interface PaymentStatus {
+  /** Le compte a déjà contribué (à ne plus jamais bloquer). */
+  supporter: boolean;
+  /** Alias historique de supporter. */
   premium: boolean;
+  /** Le paiement est réellement actif côté serveur (clé FedaPay présente). */
+  enabled: boolean;
   payments: PaymentRecord[];
 }
 
 export const paymentService = {
-  /** État des déblocages du compte connecté (relu depuis le serveur). */
+  /** État de soutien du compte connecté (relu depuis le serveur). */
   async getStatus(): Promise<PaymentStatus | null> {
     if (!localStorage.getItem('spirittalk_token')) return null;
     try {
@@ -53,15 +60,15 @@ export const paymentService = {
   },
 
   /**
-   * Démarre le paiement : le serveur crée la transaction FedaPay et
-   * renvoie l'URL de la page de paiement hébergée vers laquelle
-   * l'utilisateur doit être redirigé.
+   * Démarre une contribution du montant choisi : le serveur crée la
+   * transaction FedaPay et renvoie l'URL de la page de paiement hébergée
+   * vers laquelle l'utilisateur doit être redirigé.
    */
-  async startCheckout(): Promise<{ payment_url?: string; already_unlocked?: boolean }> {
+  async startCheckout(amount: number): Promise<{ payment_url?: string }> {
     const response = await fetch(`${API_BASE_URL}/payments/fedapay/checkout`, {
       method: 'POST',
       headers: getHeaders(),
-      body: JSON.stringify({}),
+      body: JSON.stringify({ amount }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {

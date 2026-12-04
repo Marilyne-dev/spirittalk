@@ -11,6 +11,7 @@ import InboxView from './components/InboxView';
 import ChoirView from './components/ChoirView';
 import VideoView from './components/Videoview';
 import PricingView from './components/PricingView';
+import SupportGate from './components/SupportGate';
 import QuizModal from './components/QuizModal';
 import InspirationModal from './components/InspirationModal';
 import AuthView from './components/AuthView';
@@ -306,7 +307,7 @@ export default function App() {
 
   // Retour depuis la page de paiement FedaPay : FedaPay redirige vers le site
   // avec ?id=<transaction>&status=<statut>. On mémorise le retour, on nettoie
-  // l'URL et on ouvre la page Tarifs, qui revérifie l'état réel côté serveur
+  // l'URL et on ouvre la page Soutenir, qui revérifie l'état réel côté serveur
   // (le statut dans l'URL n'est jamais cru sur parole).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1232,7 +1233,7 @@ export default function App() {
                 { tab: 'videos', icon: <Video className="w-5 h-5" />, title: 'Vidéos' },
                 { tab: 'search', icon: <Search className="w-5 h-5" />, title: 'Rechercher' },
                 { tab: 'profile', icon: <User className="w-5 h-5" />, title: 'Mon Profil' },
-                { tab: 'pricing', icon: <Crown className="w-5 h-5" />, title: 'Tarifs & Premium' },
+                { tab: 'pricing', icon: <Crown className="w-5 h-5" />, title: 'Soutenir SpiritTalk' },
               ].map(({ tab, icon, title, badge }) => (
                 <button
                   key={tab}
@@ -1368,7 +1369,7 @@ export default function App() {
              { tab: 'videos', icon: <Video className="w-5 h-5 mb-1" />, label: 'Vidéos' },
               { tab: 'chat', icon: <Sparkles className="w-5 h-5 mb-1" />, label: 'IA' },
               { tab: 'profile', icon: <User className="w-5 h-5 mb-1" />, label: 'Profil' },
-              { tab: 'pricing', icon: <Crown className="w-5 h-5 mb-1" />, label: 'Tarifs' },
+              { tab: 'pricing', icon: <Crown className="w-5 h-5 mb-1" />, label: 'Soutenir' },
             ].map(({ tab, icon, label, badge }) => (
               <button
                 key={tab}
@@ -1387,6 +1388,10 @@ export default function App() {
           </nav>
 
           <>
+            <SupportGate
+              userId={uid}
+              suppressed={isQuizOpen || !!activeCall || !!incomingCall || currentTab === 'pricing'}
+            />
             {isQuizOpen && (
               <QuizModal isOpen={isQuizOpen} onClose={() => setIsQuizOpen(false)} onQuizComplete={(xpGained, result) => { if (!hasCheckedInToday) { setHasCheckedInToday(true); setStreak(prev => prev + 1); } if (result) { void apiService.saveQuizScore(result.score, result.totalQuestions, result.theme, result.source).then((res: any) => { const gained = typeof res?.xp_gained === 'number' ? res.xp_gained : 0; if (gained > 0) { handleAddXP(gained); } if (res?.already_completed_today) { alert("Vous avez déjà complété le quiz aujourd'hui : ses points ne sont comptés qu'une fois par jour. Revenez demain !"); } }).catch(() => {}); } }} />
             )}
