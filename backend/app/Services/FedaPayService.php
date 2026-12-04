@@ -69,9 +69,9 @@ class FedaPayService {
             throw new \RuntimeException('FedaPay non configuré côté serveur (FEDAPAY_SECRET_KEY absente).');
         }
 
-        $offer = config('fedapay.offers')[$payment->item_key] ?? null;
-        if (!$offer) {
-            throw new \RuntimeException("Offre inconnue : {$payment->item_key}");
+        $description = config('fedapay.support.description');
+        if (!$description) {
+            throw new \RuntimeException("Configuration de soutien absente (fedapay.support).");
         }
 
         $name = trim((string) $user->name) ?: 'Client SpiritTalk';
@@ -85,7 +85,7 @@ class FedaPayService {
         $callbackUrl = rtrim(config('fedapay.frontend_url'), '/') . '/';
 
         $create = $this->client()->post($this->baseUrl() . '/transactions', [
-            'description' => $offer['description'],
+            'description' => $description,
             'amount' => (int) $payment->amount,
             'currency' => ['iso' => $payment->currency],
             'callback_url' => $callbackUrl,

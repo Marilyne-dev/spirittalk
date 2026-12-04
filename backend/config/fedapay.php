@@ -1,7 +1,8 @@
 <?php
 
 // ─────────────────────────────────────────────────────────────────────────────
-// FedaPay — paiement du déblocage « Premium » SpiritTalk (200 FCFA).
+// FedaPay — contribution de soutien SpiritTalk (montant libre, minimum
+// 50 FCFA, validé côté serveur — voir config 'support' plus bas).
 //
 // MODE TEST (sandbox) par défaut : aucun argent réel ne bouge tant que
 // FEDAPAY_ENVIRONMENT vaut 'sandbox' et que la clé est une clé sandbox
@@ -28,15 +29,21 @@ return [
     // sur parole : le serveur revérifie toujours le statut via l'API FedaPay).
     'frontend_url' => env('FEDAPAY_FRONTEND_URL', 'https://spirittalk.vercel.app'),
 
-    // Offre unique actuelle. Le montant est imposé ICI, côté serveur :
-    // le client ne peut jamais choisir ni modifier le prix.
-    // Pour ajouter plus tard un déblocage par élément, ajouter une entrée
-    // dans ce tableau et accepter son item_key au checkout.
-    'offers' => [
-        'premium' => [
-            'amount' => 200,
-            'currency' => 'XOF',
-            'description' => 'SpiritTalk — Déblocage Premium (paiement unique)',
-        ],
+    // Contribution de soutien (modèle décidé par Marilyne le 2026-12-04) :
+    // l'application s'utilise gratuitement au début ; après un temps
+    // d'utilisation, une contribution est demandée pour continuer, une
+    // seule fois par compte. Le montant est LIBRE, choisi par
+    // l'utilisateur — le serveur ne fait que le borner : minimum et
+    // plafond ci-dessous, jamais de montant nul ou négatif.
+    'support' => [
+        'item_key' => 'soutien',
+        'currency' => 'XOF',
+        'min_amount' => 50,
+        'max_amount' => 100000,
+        'description' => 'SpiritTalk — Contribution de soutien au développement',
     ],
+
+    // Compatibilité : les paiements de l'ancien modèle (« premium »,
+    // déblocage fixe) comptent aussi comme une contribution de soutien.
+    'legacy_item_keys' => ['premium'],
 ];

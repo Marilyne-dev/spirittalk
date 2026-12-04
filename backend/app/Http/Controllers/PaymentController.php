@@ -8,21 +8,32 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Paiements FedaPay — déblocage « Premium » à 200 FCFA (paiement unique).
+ * Contributions de soutien FedaPay (montant libre, minimum 50 FCFA).
+ *
+ * Modèle (décision de Marilyne, 2026-12-04) : l'application s'utilise
+ * gratuitement au début ; après un temps d'utilisation, une contribution
+ * est demandée pour continuer — une seule fois par compte.
  *
  * Sécurité :
- *  - le montant vient de la configuration serveur (config/fedapay.php),
- *    jamais du client ;
- *  - un déblocage n'est accordé qu'après revérification du statut RÉEL
- *    de la transaction auprès de l'API FedaPay (webhook + relecture),
- *    jamais sur la foi de l'URL de retour ni du corps du webhook seul ;
- *  - le déblocage est rattaché au compte (user_id) et persisté en base :
- *    l'utilisateur le retrouve après reconnexion.
+ *  - le montant est choisi par l'utilisateur mais VALIDÉ ici, côté
+ *    serveur : entier entre le minimum et le plafond de la configuration,
+ *    jamais nul ni négatif ;
+ *  - une contribution n'est comptée qu'après revérification du statut
+ *    RÉEL de la transaction auprès de l'API FedaPay (webhook +
+ *    relecture), jamais sur la foi de l'URL de retour ni du corps du
+ *    webhook seul ;
+ *  - la contribution est rattachée au compte (user_id) et persistée en
+ *    base : l'utilisateur la retrouve après reconnexion, et on ne la
+ *    lui redemande plus jamais ;
+ *  - l'état renvoyé expose 'enabled' (paiement réellement actif côté
+ *    serveur) : l'interface ne doit bloquer l'utilisation QUE si
+ *    enabled vaut true, sinon les utilisateurs seraient bloqués sans
+ *    aucun moyen de payer.
  */
 class PaymentController extends Controller {
     public function __construct(private FedaPayService $fedapay) {}
 
-    /** État des déblocages de l'utilisateur connecté (+ ses paiements). */
+    /** État de soutien de l'utilisateur connecté (+ ses paiements). */
     public function status(Request $request) {
         $user = $request->user();
 
@@ -34,26 +45,38 @@ class PaymentController extends Controller {
             $this->syncFromFedapay($payment);
         }
 
+        $supportKeys = array_merge(
+            [config('fedapay.support.item_key', 'soutien')],
+            config('fedapay.legacy_item_keys', []),
+        );
+        $supporter = Payment::where('user_id', $user->id)
+            ->whereIn('item_key', $supportKeys)->where('status', 'approved')->exists();
+
         return response()->json([
-            'premium' => Payment::where('user_id', $user->id)
-                ->where('item_key', 'premium')->where('status', 'approved')->exists(),
+            'premium' => $supporter, // alias historique
+            'supporter' => $supporter,
+            'enabled' => $this->fedapay->isConfigured(),
             'payments' => Payment::where('user_id', $user->id)->orderBy('created_at', 'desc')->limit(20)->get(),
         ]);
     }
 
-    /** Démarre un paiement : crée la transaction FedaPay et renvoie le lien hébergé. */
+    /** Démarre une contribution : crée la transaction FedaPay et renvoie le lien hébergé. */
     public function checkout(Request $request) {
         $user = $request->user();
-        $itemKey = 'premium'; // offre unique actuelle ; extensible via config('fedapay.offers')
-        $offer = config('fedapay.offers')[$itemKey];
+        $support = config('fedapay.support');
+        $itemKey = $support['item_key'];
 
-        $already = Payment::where('user_id', $user->id)
-            ->where('item_key', $itemKey)->where('status', 'approved')->exists();
-        if ($already) {
+        // Montant libre, mais borné côté serveur : entier entre le
+        // minimum et le plafond configurés. Tout le reste est refusé.
+        $amount = filter_var($request->input('amount'), FILTER_VALIDATE_INT);
+        if ($amount === false || $amount < (int) $support['min_amount'] || $amount > (int) $support['max_amount']) {
             return response()->json([
-                'already_unlocked' => true,
-                'message' => 'Le Premium est déjà débloqué sur votre compte.',
-            ]);
+                'message' => 'Le montant de la contribution doit être un nombre entier entre '
+                    . number_format((int) $support['min_amount'], 0, ',', ' ')
+                    . ' et '
+                    . number_format((int) $support['max_amount'], 0, ',', ' ')
+                    . ' FCFA.',
+            ], 422);
         }
 
         if (!$this->fedapay->isConfigured()) {
@@ -62,11 +85,14 @@ class PaymentController extends Controller {
             ], 503);
         }
 
+        // Chaque contribution est un nouveau paiement : on peut
+        // contribuer plusieurs fois si on le souhaite, mais une seule
+        // contribution confirmée suffit à ne plus jamais être bloqué.
         $payment = Payment::create([
             'user_id' => $user->id,
             'item_key' => $itemKey,
-            'amount' => (int) $offer['amount'], // imposé côté serveur
-            'currency' => $offer['currency'],
+            'amount' => $amount,
+            'currency' => $support['currency'],
             'status' => 'pending',
         ]);
 
