@@ -15,6 +15,13 @@ use Illuminate\Support\Facades\Route;
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 
+// Mot de passe oublié / réinitialisation (jeton envoyé par e-mail)
+Route::post('/password/forgot', [AuthController::class, 'forgotPassword']);
+Route::post('/password/reset', [AuthController::class, 'resetPassword']);
+
+// Formulaire de contact public (page d'accueil)
+Route::post('/contact', [\App\Http\Controllers\ContactController::class, 'store']);
+
 // Connexion sociale (Google / Facebook) — flux OAuth côté serveur :
 // le navigateur part vers le fournisseur, revient sur le callback,
 // puis est redirigé vers le site avec un jeton de session.
@@ -24,6 +31,7 @@ Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'
 // Routes protégées par Sanctum (Authentification requise)
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/user/change-password', [AuthController::class, 'changePassword']);
     Route::get('/user', [AuthController::class, 'profile']);
     Route::post('/user/update', [AuthController::class, 'updateProfile']);
     Route::get('/users', [AuthController::class, 'users']);

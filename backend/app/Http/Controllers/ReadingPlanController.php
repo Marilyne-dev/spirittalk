@@ -44,6 +44,13 @@ class ReadingPlanController extends Controller {
             'completed' => 'required|boolean'
         ]);
 
+        $existing = ReadingProgress::where('user_id', $request->user()->id)
+            ->where('reading_plan_id', $request->reading_plan_id)
+            ->first();
+
+        $oldDay = $existing ? (int) $existing->current_day : 0;
+        $wasCompleted = $existing ? (bool) $existing->completed : false;
+
         $progress = ReadingProgress::updateOrCreate(
             [
                 'user_id' => $request->user()->id,
@@ -56,14 +63,24 @@ class ReadingPlanController extends Controller {
             ]
         );
 
-        // Bonus XP si complété !
-        if ($request->completed) {
-            $request->user()->increment('xp_points', 150);
+        // Points XP : +15 uniquement quand un NOUVEAU jour de lecture est
+        // réellement franchi (pas de gain en re-cliquant le même jour), et
+        // bonus de complétion +150 une seule fois, à la première complétion.
+        $xpGained = 0;
+        if ((int) $request->current_day > $oldDay) {
+            $xpGained += 15;
+        }
+        if ($request->completed && !$wasCompleted) {
+            $xpGained += 150;
+        }
+        if ($xpGained > 0) {
+            $request->user()->increment('xp_points', $xpGained);
         }
 
         return response()->json([
             'success' => true,
-            'progress' => $progress
+            'progress' => $progress,
+            'xp_gained' => $xpGained
         ]);
     }
 }
