@@ -13,9 +13,9 @@ class FavoriteVerseController extends Controller {
     public function store(Request $request) {
         $request->validate([
             'source' => 'required|string',
-            'book' => 'required|string',
-            'chapter' => 'required|integer',
-            'verse' => 'required|integer',
+            'book' => 'nullable|string',
+            'chapter' => 'nullable|integer',
+            'verse' => 'nullable|integer',
             'text' => 'required|string',
             'reference' => 'required|string',
         ]);

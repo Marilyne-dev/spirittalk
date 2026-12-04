@@ -21,17 +21,29 @@ class QuizScoreController extends Controller {
             'played_at' => 'required|date',
         ]);
 
-        $score = $request->user()->quizScores()->create($request->all());
-
-        // Calcul de points XP gagnés dans le quiz
-        $xpGained = $request->score * 20; // 20 XP par bonne réponse
         $user = $request->user();
-        $user->increment('xp_points', $xpGained);
+
+        // Anti-triche : les points XP du quiz ne sont accordés qu'une seule
+        // fois par jour et par compte. Les passages suivants sont enregistrés
+        // dans l'historique mais ne rapportent plus de points.
+        $alreadyCompletedToday = $user->quizScores()
+            ->whereDate('played_at', now()->toDateString())
+            ->exists();
+
+        $score = $user->quizScores()->create($request->all());
+
+        $xpGained = $alreadyCompletedToday ? 0 : $request->score * 20; // 20 XP par bonne réponse
+        if ($xpGained > 0) {
+            $user->increment('xp_points', $xpGained);
+        }
 
         return response()->json([
-            'message' => 'Score enregistré avec succès',
+            'message' => $alreadyCompletedToday
+                ? 'Score enregistré. Les points du quiz sont déjà comptés pour aujourd\'hui.'
+                : 'Score enregistré avec succès',
             'score' => $score,
             'xp_gained' => $xpGained,
+            'already_completed_today' => $alreadyCompletedToday,
             'total_xp' => $user->xp_points
         ]);
     }
