@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, Send, Mic, Bookmark, Check, Share2, Loader2, MicOff, Volume2, Square } from 'lucide-react';
 import { ChatMessage } from '../types';
 import { speechService } from '../services/speechService';
+import MarkdownText from './MarkdownText';
 
 interface ChatViewProps {
   messages: ChatMessage[];
@@ -198,9 +199,15 @@ export default function ChatView({
                   </div>
                 )}
 
-                <p className="font-sans text-sm md:text-base leading-relaxed whitespace-pre-line">
-                  {msg.text}
-                </p>
+                {isAI ? (
+                  <div className="font-sans text-sm md:text-base leading-relaxed">
+                    <MarkdownText text={msg.text} />
+                  </div>
+                ) : (
+                  <p className="font-sans text-sm md:text-base leading-relaxed whitespace-pre-line">
+                    {msg.text}
+                  </p>
+                )}
 
                 {isAI && (
                   <div className="flex justify-end gap-2 pt-2 border-t border-emerald-medium/5">

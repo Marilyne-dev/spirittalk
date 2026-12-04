@@ -15,7 +15,7 @@ interface ProfileViewProps {
   onDeleteNote: (id: string) => void;
   onNavigateToChatWithQuery: (initialPrompt: string) => void;
   hasCheckedInToday: boolean;
-  onUpdateProfile: (updates: { name: string; email: string; religion: Religion; avatar: string; profession?: string; password?: string }) => void;
+  onUpdateProfile: (updates: { name: string; email: string; religion: Religion; avatar: string; profession?: string; password?: string; currentPassword?: string }) => void;
   onLogout: () => void;
 }
 
@@ -59,6 +59,7 @@ export default function ProfileView({
   const [editAvatar, setEditAvatar] = useState(user?.avatar || AVATAR_OPTIONS[0]);
   const [editProfession, setEditProfession] = useState(user?.profession || "");
   const [editPassword, setEditPassword] = useState("");
+  const [editCurrentPassword, setEditCurrentPassword] = useState("");
 
   // Determine Level based on XP
   const getLevelInfo = (score: number) => {
@@ -101,9 +102,11 @@ export default function ProfileView({
       religion: editReligion,
       avatar: editAvatar,
       profession: editProfession,
-      password: editPassword || undefined
+      password: editPassword || undefined,
+      currentPassword: editCurrentPassword || undefined
     });
     setEditPassword("");
+    setEditCurrentPassword("");
     setIsEditing(false);
   };
 
@@ -308,6 +311,21 @@ export default function ProfileView({
                     className="w-full bg-white dark:bg-charcoal-dark border border-cream-darker dark:border-charcoal-light/15 rounded-xl px-3 py-2 text-xs focus:ring-1 focus:ring-emerald-medium text-slate-800 dark:text-cream-base"
                   />
                 </div>
+
+                {editPassword && (
+                  <div className="space-y-1">
+                    <label className="text-[10px] uppercase font-bold tracking-wider text-emerald-light dark:text-emerald-fixed block">
+                      Mot de Passe Actuel (requis pour changer)
+                    </label>
+                    <input
+                      type="password"
+                      value={editCurrentPassword}
+                      onChange={(e) => setEditCurrentPassword(e.target.value)}
+                      placeholder="Votre mot de passe actuel"
+                      className="w-full bg-white dark:bg-charcoal-dark border border-cream-darker dark:border-charcoal-light/15 rounded-xl px-3 py-2 text-xs focus:ring-1 focus:ring-emerald-medium text-slate-800 dark:text-cream-base"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Religion Selector */}

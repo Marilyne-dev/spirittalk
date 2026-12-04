@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { X, Award, HelpCircle, CheckCircle2, AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
 import { QuizQuestion } from '../types';
@@ -17,6 +17,14 @@ interface QuizModalProps {
   onQuizComplete: (xpGained: number, result?: QuizResult) => void;
 }
 
+function hashCode(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
+}
+
 export default function QuizModal({ isOpen, onClose, onQuizComplete }: QuizModalProps) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -24,9 +32,28 @@ export default function QuizModal({ isOpen, onClose, onQuizComplete }: QuizModal
   const [score, setScore] = useState(0);
   const [quizFinished, setQuizFinished] = useState(false);
 
+  // Questions tournantes : l'ordre des questions et celui des réponses
+  // changent chaque jour (rotation déterminée par la date), pour que le
+  // quiz quotidien ne soit pas identique d'un jour à l'autre. Les points,
+  // eux, ne sont comptés qu'une fois par jour côté serveur.
+  const questions = useMemo<QuizQuestion[]>(() => {
+    const dayKey = new Date().toISOString().split('T')[0];
+    const offset = QUIZ_QUESTIONS.length > 0 ? hashCode(dayKey) % QUIZ_QUESTIONS.length : 0;
+    const rotated = QUIZ_QUESTIONS.slice(offset).concat(QUIZ_QUESTIONS.slice(0, offset));
+    return rotated.map((q, qi) => {
+      const order = q.options.map((_, oi) => oi)
+        .sort((a, b) => hashCode(`${dayKey}-${qi}-${a}`) - hashCode(`${dayKey}-${qi}-${b}`));
+      return {
+        ...q,
+        options: order.map(i => q.options[i]),
+        correctAnswer: order.indexOf(q.correctAnswer),
+      };
+    });
+  }, []);
+
   if (!isOpen) return null;
 
-  const currentQuestion = QUIZ_QUESTIONS[currentIdx];
+  const currentQuestion = questions[currentIdx];
 
   const handleOptionSelect = (optIdx: number) => {
     if (isAnswered) return;
@@ -42,19 +69,19 @@ export default function QuizModal({ isOpen, onClose, onQuizComplete }: QuizModal
   };
 
   const handleNext = () => {
-    if (currentIdx < QUIZ_QUESTIONS.length - 1) {
+    if (currentIdx < questions.length - 1) {
       setCurrentIdx(prev => prev + 1);
       setSelectedOption(null);
       setIsAnswered(false);
     } else {
       setQuizFinished(true);
-      const xpGained = score * 50; // 50 XP per correct answer
-      const coranCount = QUIZ_QUESTIONS.filter(q => /coran|sourate/i.test(q.source)).length;
+      const xpGained = score * 20; // 20 XP par bonne réponse (règle serveur)
+      const coranCount = questions.filter(q => /coran|sourate/i.test(q.source)).length;
       const result: QuizResult = {
         score,
-        totalQuestions: QUIZ_QUESTIONS.length,
+        totalQuestions: questions.length,
         theme: 'Quiz Spirituel Quotidien',
-        source: coranCount === 0 ? 'Bible' : coranCount === QUIZ_QUESTIONS.length ? 'Coran' : 'Mixte',
+        source: coranCount === 0 ? 'Bible' : coranCount === questions.length ? 'Coran' : 'Mixte',
       };
       onQuizComplete(xpGained, result);
     }
@@ -99,13 +126,13 @@ export default function QuizModal({ isOpen, onClose, onQuizComplete }: QuizModal
                 {/* Progress bar */}
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs text-emerald-light dark:text-emerald-fixed uppercase font-medium tracking-wider">
-                    <span>Question {currentIdx + 1} sur {QUIZ_QUESTIONS.length}</span>
+                    <span>Question {currentIdx + 1} sur {questions.length}</span>
                     <span>Série de Réponses: {score} Correctes</span>
                   </div>
                   <div className="w-full bg-cream-darker dark:bg-charcoal-light/30 h-1.5 rounded-full overflow-hidden">
                     <div
                       className="bg-emerald-medium dark:bg-emerald-fixed h-full transition-all duration-300"
-                      style={{ width: `${((currentIdx + 1) / QUIZ_QUESTIONS.length) * 100}%` }}
+                      style={{ width: `${((currentIdx + 1) / questions.length) * 100}%` }}
                     ></div>
                   </div>
                 </div>
@@ -195,13 +222,13 @@ export default function QuizModal({ isOpen, onClose, onQuizComplete }: QuizModal
                   <div className="text-center border-r border-cream-darker dark:border-charcoal-light/20">
                     <p className="text-xs text-slate-400 dark:text-cream-base/50 uppercase tracking-wide">Score</p>
                     <p className="font-serif text-2xl font-bold text-emerald-deep dark:text-cream-base">
-                      {score} / {QUIZ_QUESTIONS.length}
+                      {score} / {questions.length}
                     </p>
                   </div>
                   <div className="text-center">
                     <p className="text-xs text-slate-400 dark:text-cream-base/50 uppercase tracking-wide">Points Gagnés</p>
                     <p className="font-serif text-2xl font-bold text-emerald-medium dark:text-gold-bright">
-                      +{score * 50} XP
+                      +{score * 20} XP
                     </p>
                   </div>
                 </div>
@@ -241,7 +268,7 @@ export default function QuizModal({ isOpen, onClose, onQuizComplete }: QuizModal
                   onClick={handleNext}
                   className="px-6 py-3 bg-emerald-medium text-white text-sm font-semibold rounded-xl hover:bg-emerald-deep active:scale-95 transition-all flex items-center gap-2 shadow-sm"
                 >
-                  <span>{currentIdx < QUIZ_QUESTIONS.length - 1 ? "Question Suivante" : "Terminer"}</span>
+                  <span>{currentIdx < questions.length - 1 ? "Question Suivante" : "Terminer"}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
