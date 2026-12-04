@@ -97,6 +97,11 @@ services:
         sync: false
 
 
+      # --- E-mails via l'API HTTP Brevo (le SMTP sortant est bloqué sur ---
+      # --- l'offre gratuite Render ; voir backend/.env.render.example) ---
+      - key: BREVO_API_KEY
+        sync: false
+
       # --- FedaPay (paiement du déblocage Premium — sandbox) ---
       - key: FEDAPAY_SECRET_KEY
         sync: false
