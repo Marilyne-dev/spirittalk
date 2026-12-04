@@ -1,7 +1,7 @@
 <?php
 
 // ─────────────────────────────────────────────────────────────────────────────
-// FedaPay — paiement du déblocage « Premium » SpiritTalk (600 FCFA).
+// FedaPay — paiement du déblocage « Premium » SpiritTalk (200 FCFA).
 //
 // MODE TEST (sandbox) par défaut : aucun argent réel ne bouge tant que
 // FEDAPAY_ENVIRONMENT vaut 'sandbox' et que la clé est une clé sandbox
@@ -34,7 +34,7 @@ return [
     // dans ce tableau et accepter son item_key au checkout.
     'offers' => [
         'premium' => [
-            'amount' => 600,
+            'amount' => 200,
             'currency' => 'XOF',
             'description' => 'SpiritTalk — Déblocage Premium (paiement unique)',
         ],

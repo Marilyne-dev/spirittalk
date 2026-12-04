@@ -23,6 +23,64 @@ import CallOverlay from './components/CallOverlay';
 // Convention : inclure le suffixe /api, sans slash final.
 const API_BASE_URL = ((import.meta as any).env?.VITE_API_URL || 'http://localhost:8000/api').replace(/\/$/, '');
 
+// ── Isolation des données par compte ─────────────────────────────────────
+// Tous les états personnels (XP, série, favoris, journal, historique IA,
+// messages privés, notifications) sont stockés dans le navigateur sous des
+// clés rattachées à l'identifiant du compte connecté (suffixe « _u<id> »).
+// Sans cela, deux comptes utilisés sur le même navigateur partageaient les
+// mêmes données locales — c'était la cause principale du mélange de données
+// entre comptes signalé par le rapport de test du 2026-12-04.
+function currentStoredUserId(): string | null {
+  try {
+    const raw = localStorage.getItem('spirittalk_user');
+    if (!raw) return null;
+    const u = JSON.parse(raw);
+    return u && u.id != null ? String(u.id) : null;
+  } catch { return null; }
+}
+
+function scopedKey(base: string, uid: string | null): string {
+  return uid ? `${base}_u${uid}` : base;
+}
+
+function readScoped<T>(base: string, uid: string | null, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(scopedKey(base, uid));
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch { return fallback; }
+}
+
+function todayStr(): string {
+  return new Date().toISOString().split('T')[0];
+}
+
+// Conversion d'une publication renvoyée par le serveur (avec ses
+// commentaires et leur auteur) vers le format affiché par le frontend.
+function mapServerPost(item: any): CommunityPost {
+  return {
+    id: item.id.toString(),
+    name: item.user?.name || 'Anonyme',
+    username: item.user?.username || 'user',
+    avatar: item.user?.avatar || 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?q=80&w=200',
+    content: item.content,
+    religion: item.user?.religion || 'Mixte',
+    likes: item.likes || item.likes_count || 0,
+    likedByMe: item.is_liked || false,
+    time: new Date(item.created_at).toLocaleDateString('fr-FR'),
+    images: item.images || undefined,
+    videoUrl: item.video_url || undefined,
+    verse_reference: item.verse_reference,
+    verse_text: item.verse_text,
+    comments: Array.isArray(item.comments) ? item.comments.map((c: any) => ({
+      id: String(c.id),
+      authorName: c.user?.name || 'Anonyme',
+      authorAvatar: c.user?.avatar || 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?q=80&w=200',
+      content: c.content,
+      time: new Date(c.created_at).toLocaleDateString('fr-FR'),
+    })) : [],
+  };
+}
+
 const PRE_SEEDED_CHAT: ChatMessage[] = [
   {
     id: 'msg_initial',
@@ -130,6 +188,10 @@ export default function App() {
     return saved ? JSON.parse(saved) : null;
   });
 
+  // Identifiant du compte restauré au démarrage : sert à lire les états
+  // locaux rattachés à CE compte (et à aucun autre).
+  const [initialUid] = useState<string | null>(() => currentStoredUserId());
+
   // Retour de connexion sociale (Google / Facebook) : le serveur redirige
   // vers l'accueil avec ?social_token=... — on range le jeton et le profil
   // comme pour une connexion classique, puis on recharge sur une URL propre.
@@ -193,55 +255,49 @@ export default function App() {
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const [posts, setPosts] = useState<CommunityPost[]>(() => {
-    const saved = localStorage.getItem('spirittalk_posts');
-    return saved ? JSON.parse(saved) : PRE_SEEDED_POSTS;
+    return readScoped<CommunityPost[]>('spirittalk_posts', initialUid, PRE_SEEDED_POSTS);
   });
 
   const [friends, setFriends] = useState<Friend[]>(() => {
-    const saved = localStorage.getItem('spirittalk_friends');
-    const parsed = saved ? JSON.parse(saved) : [];
+    const parsed = readScoped<Friend[]>('spirittalk_friends', initialUid, []);
     return parsed.filter((f: Friend) => f.id && !f.id.toString().startsWith('friend_') && !f.id.toString().startsWith('user_'));
   });
 
   const [directMessages, setDirectMessages] = useState<DirectMessage[]>(() => {
-    const saved = localStorage.getItem('spirittalk_direct_messages');
-    return saved ? JSON.parse(saved) : [];
+    return readScoped<DirectMessage[]>('spirittalk_direct_messages', initialUid, []);
   });
 
   const [notifications, setNotifications] = useState<SpiritNotification[]>(() => {
-    const saved = localStorage.getItem('spirittalk_notifications');
-    return saved ? JSON.parse(saved) : [];
+    return readScoped<SpiritNotification[]>('spirittalk_notifications', initialUid, []);
   });
 
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
 
   const [xp, setXp] = useState<number>(() => {
-    const saved = localStorage.getItem('spirittalk_xp');
-    return saved ? parseInt(saved, 10) : 1200;
+    const local = readScoped<number | null>('spirittalk_xp', initialUid, null);
+    return local !== null ? local : (user?.xp_points ?? 0);
   });
 
   const [streak, setStreak] = useState<number>(() => {
-    const saved = localStorage.getItem('spirittalk_streak');
-    return saved ? parseInt(saved, 10) : 5;
+    return readScoped<number>('spirittalk_streak', initialUid, 0);
   });
 
   const [hasCheckedInToday, setHasCheckedInToday] = useState<boolean>(() => {
-    return localStorage.getItem('spirittalk_checked_in_today') === 'true';
+    try {
+      return localStorage.getItem(scopedKey('spirittalk_checked_in_date', initialUid)) === todayStr();
+    } catch { return false; }
   });
 
   const [bookmarks, setBookmarks] = useState<Bookmark[]>(() => {
-    const saved = localStorage.getItem('spirittalk_bookmarks');
-    return saved ? JSON.parse(saved) : PRE_SEEDED_BOOKMARKS;
+    return readScoped<Bookmark[]>('spirittalk_bookmarks', initialUid, []);
   });
 
   const [notes, setNotes] = useState<Note[]>(() => {
-    const saved = localStorage.getItem('spirittalk_notes');
-    return saved ? JSON.parse(saved) : PRE_SEEDED_NOTES;
+    return readScoped<Note[]>('spirittalk_notes', initialUid, []);
   });
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
-    const saved = localStorage.getItem('spirittalk_chats');
-    return saved ? JSON.parse(saved) : PRE_SEEDED_CHAT;
+    return readScoped<ChatMessage[]>('spirittalk_chats', initialUid, []);
   });
 
   const [isQuizOpen, setIsQuizOpen] = useState(false);
@@ -265,17 +321,64 @@ export default function App() {
     }
   }, []);
 
-  // Persist to localStorage
-  useEffect(() => { localStorage.setItem('spirittalk_xp', xp.toString()); }, [xp]);
-  useEffect(() => { localStorage.setItem('spirittalk_streak', streak.toString()); }, [streak]);
-  useEffect(() => { localStorage.setItem('spirittalk_checked_in_today', hasCheckedInToday ? 'true' : 'false'); }, [hasCheckedInToday]);
-  useEffect(() => { localStorage.setItem('spirittalk_bookmarks', JSON.stringify(bookmarks)); }, [bookmarks]);
-  useEffect(() => { localStorage.setItem('spirittalk_notes', JSON.stringify(notes)); }, [notes]);
-  useEffect(() => { localStorage.setItem('spirittalk_chats', JSON.stringify(chatMessages)); }, [chatMessages]);
-  useEffect(() => { localStorage.setItem('spirittalk_posts', JSON.stringify(posts)); }, [posts]);
-  useEffect(() => { localStorage.setItem('spirittalk_friends', JSON.stringify(friends)); }, [friends]);
-  useEffect(() => { localStorage.setItem('spirittalk_direct_messages', JSON.stringify(directMessages)); }, [directMessages]);
-  useEffect(() => { localStorage.setItem('spirittalk_notifications', JSON.stringify(notifications)); }, [notifications]);
+  // Persistance locale : toujours sous la clé du compte connecté, et
+  // uniquement si les états en mémoire appartiennent bien à ce compte
+  // (évite d'écrire les données du compte précédent lors d'un changement
+  // de compte sans rechargement de page).
+  const uid = user?.id != null ? String(user.id) : null;
+  const statesOwnerRef = useRef<string | null>(initialUid);
+  const canPersist = () => uid !== null && statesOwnerRef.current === uid;
+  useEffect(() => { if (canPersist()) localStorage.setItem(scopedKey('spirittalk_xp', uid), JSON.stringify(xp)); }, [xp, uid]);
+  useEffect(() => { if (canPersist()) localStorage.setItem(scopedKey('spirittalk_streak', uid), JSON.stringify(streak)); }, [streak, uid]);
+  useEffect(() => { if (canPersist()) localStorage.setItem(scopedKey('spirittalk_checked_in_date', uid), hasCheckedInToday ? todayStr() : ''); }, [hasCheckedInToday, uid]);
+  useEffect(() => { if (canPersist()) localStorage.setItem(scopedKey('spirittalk_bookmarks', uid), JSON.stringify(bookmarks)); }, [bookmarks, uid]);
+  useEffect(() => { if (canPersist()) localStorage.setItem(scopedKey('spirittalk_notes', uid), JSON.stringify(notes)); }, [notes, uid]);
+  useEffect(() => { if (canPersist()) localStorage.setItem(scopedKey('spirittalk_chats', uid), JSON.stringify(chatMessages)); }, [chatMessages, uid]);
+  useEffect(() => { if (canPersist()) localStorage.setItem(scopedKey('spirittalk_posts', uid), JSON.stringify(posts)); }, [posts, uid]);
+  useEffect(() => { if (canPersist()) localStorage.setItem(scopedKey('spirittalk_friends', uid), JSON.stringify(friends)); }, [friends, uid]);
+  useEffect(() => { if (canPersist()) localStorage.setItem(scopedKey('spirittalk_direct_messages', uid), JSON.stringify(directMessages)); }, [directMessages, uid]);
+  useEffect(() => { if (canPersist()) localStorage.setItem(scopedKey('spirittalk_notifications', uid), JSON.stringify(notifications)); }, [notifications, uid]);
+
+  // Changement de compte (connexion / déconnexion sans rechargement de page) :
+  // on recharge les états du NOUVEAU compte et on ne montre jamais ceux du
+  // compte précédent. À la déconnexion, tout repart à zéro.
+  const accountLoadedForRef = useRef<string | null>(initialUid);
+  useEffect(() => {
+    if (!user) {
+      accountLoadedForRef.current = null;
+      statesOwnerRef.current = null;
+      setPosts(PRE_SEEDED_POSTS);
+      setFriends([]);
+      setDirectMessages([]);
+      setNotifications([]);
+      setUnreadCounts({});
+      setXp(0);
+      setStreak(0);
+      setHasCheckedInToday(false);
+      setBookmarks([]);
+      setNotes([]);
+      setChatMessages([]);
+      return;
+    }
+    const key = String(user.id ?? user.email ?? 'me');
+    if (accountLoadedForRef.current === key) return;
+    accountLoadedForRef.current = key;
+    statesOwnerRef.current = key;
+    const scopedUid = user.id != null ? String(user.id) : null;
+    setXp(readScoped<number>('spirittalk_xp', scopedUid, user.xp_points ?? 0));
+    setStreak(readScoped<number>('spirittalk_streak', scopedUid, 0));
+    setHasCheckedInToday(localStorage.getItem(scopedKey('spirittalk_checked_in_date', scopedUid)) === todayStr());
+    setBookmarks(readScoped<Bookmark[]>('spirittalk_bookmarks', scopedUid, []));
+    setNotes(readScoped<Note[]>('spirittalk_notes', scopedUid, []));
+    setPosts(readScoped<CommunityPost[]>('spirittalk_posts', scopedUid, PRE_SEEDED_POSTS));
+    setFriends(readScoped<Friend[]>('spirittalk_friends', scopedUid, []));
+    setDirectMessages(readScoped<DirectMessage[]>('spirittalk_direct_messages', scopedUid, []));
+    setNotifications(readScoped<SpiritNotification[]>('spirittalk_notifications', scopedUid, []));
+    // Le serveur fait foi pour les favoris et le journal du compte connecté.
+    apiService.getBookmarks().then(list => { if (Array.isArray(list)) setBookmarks(list); }).catch(() => {});
+    apiService.getNotes().then(list => { if (Array.isArray(list)) setNotes(list); }).catch(() => {});
+  }, [user]);
+
 
   useEffect(() => {
     if (darkMode) {
@@ -293,9 +396,11 @@ export default function App() {
     }).catch(() => {});
   }, [user]);
 
-  // Charger l'historique du chat IA depuis le serveur (une fois par utilisateur).
-  // Si le serveur répond avec des messages, ils remplacent l'historique local ;
-  // sinon (pas de jeton, serveur injoignable, historique vide), on garde le local.
+  // Charger l'historique du chat IA (une fois par utilisateur).
+  // On part du cache local DU COMPTE (jamais celui d'un autre compte), puis
+  // le serveur fait foi : sa réponse remplace l'historique, y compris quand
+  // elle est vide (compte neuf = historique vierge). Si le serveur est
+  // injoignable (null), on conserve le cache local du compte.
   const chatHistoryLoadedForRef = useRef<string | null>(null);
   useEffect(() => {
     if (!user) {
@@ -305,8 +410,10 @@ export default function App() {
     const key = String(user.id ?? user.email ?? 'me');
     if (chatHistoryLoadedForRef.current === key) return;
     chatHistoryLoadedForRef.current = key;
+    const scopedUid = user.id != null ? String(user.id) : null;
+    setChatMessages(readScoped<ChatMessage[]>('spirittalk_chats', scopedUid, []));
     apiService.getChatHistory().then(history => {
-      if (history && history.length > 0) {
+      if (history !== null) {
         setChatMessages(history);
       }
     }).catch(() => {});
@@ -575,24 +682,38 @@ export default function App() {
     return () => { if (pusher) pusher.disconnect(); };
   }, [user]);
 
-  // Charger les messages depuis le backend au démarrage
+  // Charger les messages privés depuis le backend : à la connexion, puis à
+  // chaque ouverture de l'onglet Messagerie. Le serveur fait foi pour
+  // l'historique complet ; seuls les messages locaux pas encore confirmés
+  // par le serveur (envoi en cours) sont conservés en plus.
+  const loadDirectMessagesFromServer = useCallback(async () => {
+    try {
+      const msgs = await apiService.getDirectMessages();
+      if (msgs === null) return; // erreur réseau : on garde l'état actuel
+      const normalized = msgs.map((m: any) => ({
+        ...m,
+        senderId: String(m.senderId || m.sender_id),
+        recipientId: String(m.recipientId || m.recipient_id),
+      }));
+      setDirectMessages(prev => {
+        const serverIds = new Set(normalized.map((m: any) => String(m.id)));
+        const localOnly = prev.filter(m =>
+          (m.id.startsWith('dm_msg_') || m.id.startsWith('dm_call_')) && !serverIds.has(m.id)
+        );
+        return [...normalized, ...localOnly];
+      });
+    } catch {}
+  }, []);
+
   useEffect(() => {
     if (!user) return;
-    const loadMessages = async () => {
-      try {
-        const msgs = await apiService.getDirectMessages();
-        if (msgs && msgs.length > 0) {
-          const normalized = msgs.map((m: any) => ({
-            ...m,
-            senderId: String(m.senderId || m.sender_id),
-            recipientId: String(m.recipientId || m.recipient_id),
-          }));
-          setDirectMessages(normalized);
-        }
-      } catch {}
-    };
-    loadMessages();
-  }, [user]);
+    void loadDirectMessagesFromServer();
+  }, [user, loadDirectMessagesFromServer]);
+
+  useEffect(() => {
+    if (!user || currentTab !== 'inbox') return;
+    void loadDirectMessagesFromServer();
+  }, [currentTab, user, loadDirectMessagesFromServer]);
 
   // Charger posts backend
   useEffect(() => {
@@ -601,23 +722,7 @@ export default function App() {
       try {
         const data = await apiService.getInspirations();
         if (data && Array.isArray(data)) {
-          const mapped = data.map((item: any) => ({
-            id: item.id.toString(),
-            name: item.user?.name || 'Anonyme',
-            username: item.user?.username || 'user',
-            avatar: item.user?.avatar || 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?q=80&w=200',
-            content: item.content,
-            religion: item.user?.religion || 'Mixte',
-            likes: item.likes || item.likes_count || 0,
-            likedByMe: item.is_liked || false,
-            time: new Date(item.created_at).toLocaleDateString('fr-FR'),
-            images: item.images || undefined,
-            videoUrl: item.video_url || undefined,
-            verse_reference: item.verse_reference,
-            verse_text: item.verse_text,
-            comments: item.comments || []
-          }));
-          setPosts(mapped);
+          setPosts(data.map(mapServerPost));
         }
       } catch {}
     };
@@ -720,20 +825,45 @@ export default function App() {
 
   const handleAddBookmark = (verseText: string, reference: string, source: string) => {
     if (bookmarks.some(bm => bm.verseText === verseText && bm.reference === reference)) return;
-    const newBookmark: Bookmark = { id: `bm_${Date.now()}`, verseText, reference, source, savedAt: "Aujourd'hui" };
+    const tempId = `bm_${Date.now()}`;
+    const newBookmark: Bookmark = { id: tempId, verseText, reference, source, savedAt: "Aujourd'hui" };
     setBookmarks(prev => [newBookmark, ...prev]);
     handleAddXP(10);
+    // Persistance réelle côté serveur (le favori appartient au compte) ;
+    // l'identifiant temporaire est remplacé par celui du serveur.
+    void apiService.addBookmarkSimple(verseText, reference, source).then(saved => {
+      if (saved && saved.id !== tempId) {
+        setBookmarks(prev => prev.map(bm => bm.id === tempId ? saved : bm));
+      }
+    }).catch(() => {});
   };
 
-  const handleRemoveBookmark = (id: string) => setBookmarks(prev => prev.filter(bm => bm.id !== id));
+  const handleRemoveBookmark = (id: string) => {
+    setBookmarks(prev => prev.filter(bm => bm.id !== id));
+    if (/^\d+$/.test(id)) {
+      void apiService.deleteBookmark(id).catch(() => {});
+    }
+  };
 
   const handleAddNote = (newNote: Omit<Note, 'id' | 'date'>) => {
-    const note: Note = { ...newNote, id: `note_${Date.now()}`, date: "Aujourd'hui" };
+    const tempId = `note_${Date.now()}`;
+    const note: Note = { ...newNote, id: tempId, date: "Aujourd'hui" };
     setNotes(prev => [note, ...prev]);
     handleAddXP(20);
+    // Persistance réelle côté serveur (le journal appartient au compte).
+    void apiService.addNote(newNote.title, newNote.content, newNote.category).then(saved => {
+      if (saved && saved.id !== tempId) {
+        setNotes(prev => prev.map(n => n.id === tempId ? saved : n));
+      }
+    }).catch(() => {});
   };
 
-  const handleDeleteNote = (id: string) => setNotes(prev => prev.filter(n => n.id !== id));
+  const handleDeleteNote = (id: string) => {
+    setNotes(prev => prev.filter(n => n.id !== id));
+    if (/^\d+$/.test(id)) {
+      void apiService.deleteNote(id).catch(() => {});
+    }
+  };
 
   const handleSendMessage = async (text: string) => {
     const userMsg: ChatMessage = {
@@ -805,9 +935,24 @@ export default function App() {
     setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
   };
 
-  const handleUpdateProfile = async (updates: { name: string; email: string; religion: Religion; avatar: string; profession?: string; password?: string }) => {
-    const result = await apiService.updateProfile(updates);
-    const finalUser = result?.user ? result.user : { ...user, ...updates };
+  const handleUpdateProfile = async (updates: { name: string; email: string; religion: Religion; avatar: string; profession?: string; password?: string; currentPassword?: string }) => {
+    // Changement de mot de passe : endpoint dédié, avec le mot de passe
+    // actuel. En cas d'échec, on s'arrête avant de toucher au profil.
+    if (updates.password) {
+      if (!updates.currentPassword) {
+        alert("Pour changer votre mot de passe, saisissez d'abord votre mot de passe actuel.");
+        return;
+      }
+      try {
+        await apiService.changePassword(updates.currentPassword, updates.password);
+      } catch (e: any) {
+        alert(e?.message || "Impossible de changer le mot de passe.");
+        return;
+      }
+    }
+    const { password: _password, currentPassword: _currentPassword, ...profileUpdates } = updates;
+    const result = await apiService.updateProfile(profileUpdates);
+    const finalUser = result?.user ? result.user : { ...user, ...profileUpdates };
     setUser(finalUser);
     localStorage.setItem('spirittalk_user', JSON.stringify(finalUser));
     alert("Profil spirituel mis à jour avec succès !");
@@ -841,22 +986,7 @@ export default function App() {
       );
       const data = await apiService.getInspirations();
       if (data && Array.isArray(data)) {
-        setPosts(data.map((item: any) => ({
-          id: item.id.toString(),
-          name: item.user?.name || 'Anonyme',
-          username: item.user?.username || 'user',
-          avatar: item.user?.avatar || 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?q=80&w=200',
-          content: item.content,
-          religion: item.user?.religion || 'Mixte',
-          likes: item.likes || item.likes_count || 0,
-          likedByMe: item.is_liked || false,
-          time: new Date(item.created_at).toLocaleDateString('fr-FR'),
-          images: item.images || undefined,
-          videoUrl: item.video_url || undefined,
-          verse_reference: item.verse_reference,
-          verse_text: item.verse_text,
-          comments: item.comments || []
-        })));
+        setPosts(data.map(mapServerPost));
       }
     } catch {}
   };
@@ -869,9 +999,10 @@ export default function App() {
     try { await apiService.likeInspiration(postId); } catch {}
   };
 
-  const handleAddComment = (postId: string, content: string) => {
+  const handleAddComment = async (postId: string, content: string) => {
+    const tempId = `comment_${Date.now()}`;
     const newComment = {
-      id: `comment_${Date.now()}`,
+      id: tempId,
       authorName: user.name || 'Chercheur anonyme',
       authorAvatar: user.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200",
       content,
@@ -879,6 +1010,25 @@ export default function App() {
     };
     setPosts(prev => prev.map(post => post.id === postId ? { ...post, comments: [...post.comments, newComment] } : post));
     handleAddXP(10);
+    // Persistance réelle côté serveur : sans cet appel, le commentaire
+    // disparaissait au rechargement (bug signalé par le rapport de test).
+    if (/^\d+$/.test(postId)) {
+      try {
+        const saved = await apiService.addInspirationComment(postId, content);
+        if (saved) {
+          const mapped = {
+            id: String(saved.id),
+            authorName: saved.user?.name || newComment.authorName,
+            authorAvatar: saved.user?.avatar || newComment.authorAvatar,
+            content: saved.content,
+            time: "À l'instant"
+          };
+          setPosts(prev => prev.map(post => post.id === postId
+            ? { ...post, comments: post.comments.map(c => c.id === tempId ? mapped : c) }
+            : post));
+        }
+      } catch {}
+    }
   };
 
   const playPusherPing = () => {
@@ -1238,7 +1388,7 @@ export default function App() {
 
           <>
             {isQuizOpen && (
-              <QuizModal isOpen={isQuizOpen} onClose={() => setIsQuizOpen(false)} onQuizComplete={(xpGained, result) => { handleAddXP(xpGained); if (!hasCheckedInToday) { setHasCheckedInToday(true); setStreak(prev => prev + 1); } if (result) { void apiService.saveQuizScore(result.score, result.totalQuestions, result.theme, result.source); } }} />
+              <QuizModal isOpen={isQuizOpen} onClose={() => setIsQuizOpen(false)} onQuizComplete={(xpGained, result) => { if (!hasCheckedInToday) { setHasCheckedInToday(true); setStreak(prev => prev + 1); } if (result) { void apiService.saveQuizScore(result.score, result.totalQuestions, result.theme, result.source).then((res: any) => { const gained = typeof res?.xp_gained === 'number' ? res.xp_gained : 0; if (gained > 0) { handleAddXP(gained); } if (res?.already_completed_today) { alert("Vous avez déjà complété le quiz aujourd'hui : ses points ne sont comptés qu'une fois par jour. Revenez demain !"); } }).catch(() => {}); } }} />
             )}
             {selectedInspiration && (
               <InspirationModal card={selectedInspiration} onClose={() => setSelectedInspiration(null)} onBookmark={handleAddBookmark} />

@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Paiements FedaPay — déblocage « Premium » (600 FCFA, paiement unique).
+// Paiements FedaPay — déblocage « Premium » (200 FCFA, paiement unique).
 // Le frontend ne connaît JAMAIS la clé FedaPay : il demande au backend
 // Laravel de créer la transaction, puis redirige vers la page de paiement
 // hébergée par FedaPay. Le déblocage est confirmé côté serveur (webhook +

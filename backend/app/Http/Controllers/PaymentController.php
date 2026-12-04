@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Paiements FedaPay — déblocage « Premium » à 600 FCFA (paiement unique).
+ * Paiements FedaPay — déblocage « Premium » à 200 FCFA (paiement unique).
  *
  * Sécurité :
  *  - le montant vient de la configuration serveur (config/fedapay.php),

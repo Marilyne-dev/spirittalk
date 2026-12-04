@@ -3,7 +3,7 @@ import { BookOpen, Check, Crown, Loader2, Lock, ShieldCheck, XCircle } from 'luc
 import { paymentService } from '../services/paymentService';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Page Tarifs SpiritTalk — gratuit / Premium à 600 FCFA (paiement UNIQUE,
+// Page Tarifs SpiritTalk — gratuit / Premium à 200 FCFA (paiement UNIQUE,
 // pas d'abonnement). La lecture de la Bible et du Coran reste gratuite
 // pour toujours : le Premium ne vend que l'accompagnement et le confort.
 //
@@ -139,7 +139,7 @@ const PricingView: React.FC<PricingViewProps> = ({ user }) => {
         <h2 className="font-serif text-3xl font-bold text-emerald-deep dark:text-gold-bright">Tarifs</h2>
         <p className="text-slate-500 dark:text-slate-300 max-w-xl mx-auto">
           SpiritTalk reste gratuit pour lire et prier. Le Premium débloque
-          l’accompagnement complet, pour un paiement unique de 600 FCFA —
+          l’accompagnement complet, pour un paiement unique de 200 FCFA —
           sans abonnement, sans renouvellement automatique.
         </p>
       </div>
@@ -194,8 +194,8 @@ const PricingView: React.FC<PricingViewProps> = ({ user }) => {
             <h3 className="font-serif text-xl font-bold">Premium</h3>
           </div>
           <p className="mt-3">
-            <span className="text-3xl font-bold">600 FCFA</span>
-            <span className="text-slate-500"> — paiement unique (≈ 1 €)</span>
+            <span className="text-3xl font-bold">200 FCFA</span>
+            <span className="text-slate-500"> — paiement unique (≈ 0,30 €)</span>
           </p>
           <ul className="mt-5 space-y-3 text-sm flex-grow">
             {PREMIUM_FEATURES.map((f) => (
@@ -233,7 +233,7 @@ const PricingView: React.FC<PricingViewProps> = ({ user }) => {
                   <Loader2 className="w-4 h-4 animate-spin" /> Redirection vers FedaPay…
                 </span>
               ) : (
-                'Débloquer pour 600 FCFA'
+                'Débloquer pour 200 FCFA'
               )}
             </button>
           )}
