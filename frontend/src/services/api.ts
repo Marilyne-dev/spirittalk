@@ -85,6 +85,63 @@ export const apiService = {
     return `${API_BASE_URL}/auth/${provider}/redirect`;
   },
 
+  // --- MOT DE PASSE : CHANGEMENT ET RÉINITIALISATION ---
+  async changePassword(currentPassword: string, newPassword: string) {
+    const response = await fetch(`${API_BASE_URL}/user/change-password`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ current_password: currentPassword, password: newPassword }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      const firstError = err?.errors ? Object.values(err.errors)[0] : null;
+      const msg = (Array.isArray(firstError) ? firstError[0] : null) || err?.message || 'Impossible de changer le mot de passe';
+      throw new Error(msg);
+    }
+    return await response.json();
+  },
+
+  async forgotPassword(email: string) {
+    const response = await fetch(`${API_BASE_URL}/password/forgot`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      const firstError = err?.errors ? Object.values(err.errors)[0] : null;
+      const msg = (Array.isArray(firstError) ? firstError[0] : null) || err?.message || 'Impossible d\'envoyer le lien de réinitialisation';
+      throw new Error(msg);
+    }
+    return await response.json();
+  },
+
+  async resetPassword(email: string, token: string, password: string) {
+    const response = await fetch(`${API_BASE_URL}/password/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ email, token, password }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      const firstError = err?.errors ? Object.values(err.errors)[0] : null;
+      const msg = (Array.isArray(firstError) ? firstError[0] : null) || err?.message || 'Impossible de réinitialiser le mot de passe';
+      throw new Error(msg);
+    }
+    return await response.json();
+  },
+
+  // --- FORMULAIRE DE CONTACT PUBLIC ---
+  async sendContactMessage(data: { name: string; email: string; subject?: string; message: string }) {
+    const response = await fetch(`${API_BASE_URL}/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) throw new Error('Erreur lors de l\'envoi du message');
+    return await response.json();
+  },
+
   async updateProfile(updates: { name?: string; email?: string; religion?: 'Chrétienne' | 'Musulmane' | 'Mixte'; avatar?: string }) {
     const savedUserStr = localStorage.getItem('spirittalk_user');
     const current = savedUserStr ? JSON.parse(savedUserStr) : null;
@@ -107,10 +164,13 @@ export const apiService = {
     }
 
     try {
+      // Le mot de passe ne transite JAMAIS par /user/update : il a son
+      // endpoint dédié (/user/change-password, avec mot de passe actuel).
+      const { password: _pw, currentPassword: _cpw, ...safeUpdates } = updates as any;
       const response = await fetch(`${API_BASE_URL}/user/update`, {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify(updates),
+        body: JSON.stringify(safeUpdates),
       });
       if (!response.ok) throw new Error('Erreur lors de la mise à jour du profil');
       const data = await response.json();
@@ -186,9 +246,10 @@ export const apiService = {
         savedAt: new Date(fav.created_at).toLocaleDateString('fr-FR'),
       }));
     } catch (error) {
-      console.warn("Using localStorage for favorites/bookmarks", error);
-      const saved = localStorage.getItem('spirittalk_bookmarks');
-      return saved ? JSON.parse(saved) : [];
+      // Pas de repli sur un stockage global partagé entre comptes :
+      // le serveur fait foi pour les favoris de l'utilisateur connecté.
+      console.warn("Using empty favorites list (server unreachable)", error);
+      return [];
     }
   },
 
@@ -209,17 +270,46 @@ export const apiService = {
         savedAt: "Aujourd'hui",
       };
     } catch (error) {
-      console.warn("Local storage save for bookmark", error);
-      const bookmarks = JSON.parse(localStorage.getItem('spirittalk_bookmarks') || '[]');
-      const newBookmark: Bookmark = {
+      console.warn("Local save for bookmark (server unreachable)", error);
+      // L'appelant conserve l'objet localement (état rattaché au compte) ;
+      // aucun stockage global partagé entre comptes n'est utilisé.
+      return {
         id: `bm_${Date.now()}`,
         verseText: text,
         reference,
         source,
         savedAt: "Aujourd'hui",
       };
-      localStorage.setItem('spirittalk_bookmarks', JSON.stringify([newBookmark, ...bookmarks]));
-      return newBookmark;
+    }
+  },
+
+  // Favori « simple » : texte + référence + source, sans livre/chapitre/verset
+  // structurés (cas des résultats de recherche et des messages du guide IA).
+  async addBookmarkSimple(text: string, reference: string, source: string): Promise<Bookmark> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/favorite-verses`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ source, text, reference }),
+      });
+      if (!response.ok) throw new Error('Erreur serveur');
+      const fav = await response.json();
+      return {
+        id: fav.id.toString(),
+        verseText: fav.text,
+        reference: fav.reference,
+        source: fav.source,
+        savedAt: "Aujourd'hui",
+      };
+    } catch (error) {
+      console.warn("Local save for simple bookmark (server unreachable)", error);
+      return {
+        id: `bm_${Date.now()}`,
+        verseText: text,
+        reference,
+        source,
+        savedAt: "Aujourd'hui",
+      };
     }
   },
 
@@ -231,10 +321,7 @@ export const apiService = {
       });
       return response.ok;
     } catch (error) {
-      console.warn("Local storage delete for bookmark", error);
-      const bookmarks = JSON.parse(localStorage.getItem('spirittalk_bookmarks') || '[]');
-      const filtered = bookmarks.filter((bm: Bookmark) => bm.id !== id);
-      localStorage.setItem('spirittalk_bookmarks', JSON.stringify(filtered));
+      console.warn("Local delete for bookmark (server unreachable)", error);
       return true;
     }
   },
@@ -256,9 +343,8 @@ export const apiService = {
         category: note.category || 'Silence'
       }));
     } catch (error) {
-      console.warn("Using localStorage for notes", error);
-      const saved = localStorage.getItem('spirittalk_notes');
-      return saved ? JSON.parse(saved) : [];
+      console.warn("Using empty notes list (server unreachable)", error);
+      return [];
     }
   },
 
@@ -279,17 +365,14 @@ export const apiService = {
         category: note.category || 'Silence'
       };
     } catch (error) {
-      console.warn("Local storage save for note", error);
-      const notes = JSON.parse(localStorage.getItem('spirittalk_notes') || '[]');
-      const newNote: Note = {
+      console.warn("Local save for note (server unreachable)", error);
+      return {
         id: `note_${Date.now()}`,
         title,
         content,
         date: "Aujourd'hui",
         category
       };
-      localStorage.setItem('spirittalk_notes', JSON.stringify([newNote, ...notes]));
-      return newNote;
     }
   },
 
@@ -301,10 +384,7 @@ export const apiService = {
       });
       return response.ok;
     } catch (error) {
-      console.warn("Local storage delete for note", error);
-      const notes = JSON.parse(localStorage.getItem('spirittalk_notes') || '[]');
-      const filtered = notes.filter((n: Note) => n.id !== id);
-      localStorage.setItem('spirittalk_notes', JSON.stringify(filtered));
+      console.warn("Local delete for note (server unreachable)", error);
       return true;
     }
   },
@@ -599,7 +679,7 @@ export const apiService = {
     }
   },
 
-  async getDirectMessages(): Promise<any[]> {
+  async getDirectMessages(): Promise<any[] | null> {
     try {
       const response = await fetch(`${API_BASE_URL}/direct-messages`, {
         method: 'GET',
@@ -608,8 +688,10 @@ export const apiService = {
       if (!response.ok) throw new Error('Server returned ' + response.status);
       return await response.json();
     } catch (error) {
+      // null = erreur (réseau/serveur) : l'appelant conserve son état local
+      // au lieu de le confondre avec un historique réellement vide.
       console.warn("Failed to fetch direct messages from Laravel backend", error);
-      return [];
+      return null;
     }
   },
 
