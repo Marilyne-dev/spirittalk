@@ -15,7 +15,7 @@ interface HomeViewProps {
   onAddXP: (amount: number) => void;
   onNavigateToChatWithQuery?: (prompt: string) => void;
   posts?: CommunityPost[];
-  onAddPost?: (content: string, images?: string[], videoUrl?: string, verse_reference?: string, verse_text?: string) => void;
+  onAddPost?: (content: string, images?: string[], videoUrl?: string, verse_reference?: string, verse_text?: string) => Promise<boolean>;
   onLikePost?: (id: string) => void;
 }
 
@@ -240,16 +240,22 @@ export default function HomeView({
     };
 
     if (onAddPost) {
-      onAddPost(newPostText.trim(), undefined, undefined, attachedVerseRef || undefined, attachedVerseText || undefined);
+      const ok = await onAddPost(newPostText.trim(), undefined, undefined, attachedVerseRef || undefined, attachedVerseText || undefined);
+      if (!ok) return; // Échec déjà signalé à l'utilisatrice : on garde son texte.
     } else {
       setLocalPosts(prev => [newPost, ...prev]);
-      // Try posting to Laravel AlwaysData backend
-      await apiService.createInspiration(
-        newPostText.trim(),
-        attachedVerseRef || undefined,
-        attachedVerseText || undefined,
-        attachedVerseRef ? (attachedVerseRef.includes('Coran') ? 'Coran' : 'Bible') : undefined
-      );
+      try {
+        await apiService.createInspiration(
+          newPostText.trim(),
+          attachedVerseRef || undefined,
+          attachedVerseText || undefined,
+          attachedVerseRef ? (attachedVerseRef.includes('Coran') ? 'Coran' : 'Bible') : undefined
+        );
+      } catch {
+        setLocalPosts(prev => prev.filter(p => p.id !== newPost.id));
+        alert("La publication n'a pas pu être enregistrée. Vérifiez votre connexion, puis réessayez.");
+        return;
+      }
     }
 
     setNewPostText("");

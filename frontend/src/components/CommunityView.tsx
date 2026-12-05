@@ -13,7 +13,7 @@ interface CommunityViewProps {
   posts: CommunityPost[];
   friends: Friend[];
   notifications: SpiritNotification[];
-  onAddPost: (content: string, images?: string[], videoUrl?: string, verse_reference?: string, verse_text?: string) => void;
+  onAddPost: (content: string, images?: string[], videoUrl?: string, verse_reference?: string, verse_text?: string) => Promise<boolean>;
   onLikePost: (postId: string) => void;
   onAddComment: (postId: string, commentText: string) => void;
   onSendFriendRequest: (friendId: string) => void;
@@ -143,16 +143,20 @@ export default function CommunityView({
     setAttachedImages(prev => [...prev, presets[Math.floor(Math.random() * presets.length)]]);
   };
 
-  const handleCreatePost = (e: React.FormEvent) => {
+  const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     const finalVideo = attachedVideoUrl || undefined;
     if (!newPostText.trim() && attachedImages.length === 0 && !finalVideo) return;
 
-    onAddPost(
+    // On n'efface le cadre de publication que si le serveur a bien
+    // enregistré le post : en cas d'échec, le texte et les photos restent
+    // en place pour que l'utilisatrice puisse réessayer sans tout perdre.
+    const ok = await onAddPost(
       newPostText,
       attachedImages.length > 0 ? attachedImages : undefined,
       finalVideo
     );
+    if (!ok) return;
     setNewPostText('');
     setAttachedImages([]);
     setAttachedVideoUrl('');

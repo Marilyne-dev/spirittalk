@@ -470,27 +470,35 @@ export const apiService = {
     }
   },
 
+  // Crée une publication côté serveur. IMPORTANT : en cas d'échec, cette
+  // fonction LÈVE une erreur (avec le message du serveur quand il y en a
+  // un) au lieu de renvoyer null en silence — sinon l'appelant laissait
+  // croire que le post était enregistré alors qu'il ne l'était pas, et la
+  // publication (surtout avec photo, rejetée si le texte était vide)
+  // disparaissait au rechargement sans aucun message pour l'utilisateur.
   async createInspiration(content: string, verseReference?: string, verseText?: string, source?: string, images?: string[], videoUrl?: string) {
-    try {
-      const response = await fetch(`${API_BASE_URL}/inspirations`, {
-        method: 'POST',
-        headers: getHeaders(),
-        body: JSON.stringify({
-          content,
-          verse_reference: verseReference,
-          verse_text: verseText,
-          source,
-          images,
-          video_url: videoUrl,
-          is_public: true
-        }),
-      });
-      if (!response.ok) throw new Error('Server returned ' + response.status);
-      return await response.json();
-    } catch (error) {
-      console.warn("Failed to create public inspiration on Laravel backend", error);
-      return null;
+    const response = await fetch(`${API_BASE_URL}/inspirations`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({
+        content,
+        verse_reference: verseReference,
+        verse_text: verseText,
+        source,
+        images,
+        video_url: videoUrl,
+        is_public: true
+      }),
+    });
+    if (!response.ok) {
+      let message = 'Le serveur a refusé la publication (' + response.status + ').';
+      try {
+        const err = await response.json();
+        if (err && typeof err.message === 'string' && err.message) message = err.message;
+      } catch { /* on garde le message générique */ }
+      throw new Error(message);
     }
+    return await response.json();
   },
 
   async uploadVideo(file: File): Promise<string | null> {

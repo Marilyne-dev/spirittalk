@@ -982,9 +982,18 @@ export default function App() {
     setUser(null);
   };
 
-  const handleCreatePost = async (content: string, images?: string[], videoUrl?: string, verse_reference?: string, verse_text?: string) => {
+  // Crée une publication. Renvoie true seulement si le serveur l'a bien
+  // enregistrée. Avant ce correctif, l'échec de l'envoi était avalé en
+  // silence et la liste était ensuite remplacée par celle du serveur : une
+  // publication refusée (par exemple une photo SANS texte, rejetée par la
+  // validation « contenu obligatoire ») disparaissait sans aucun message.
+  // Maintenant : le post temporaire est remplacé par le post réel renvoyé
+  // par le serveur, et en cas d'échec il est retiré ET l'utilisateur est
+  // prévenu (le composer garde son texte et ses photos pour réessayer).
+  const handleCreatePost = async (content: string, images?: string[], videoUrl?: string, verse_reference?: string, verse_text?: string): Promise<boolean> => {
+    const tempId = `post_${Date.now()}`;
     const newPost: CommunityPost = {
-      id: `post_${Date.now()}`,
+      id: tempId,
       name: user?.name || 'Chercheur anonyme',
       username: user?.username || 'me',
       avatar: user?.avatar || "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?q=80&w=200",
@@ -995,18 +1004,32 @@ export default function App() {
       verse_reference, verse_text
     };
     setPosts(prev => [newPost, ...prev]);
-    handleAddXP(30);
 
     try {
-      await apiService.createInspiration(content.trim(), verse_reference, verse_text,
+      const created = await apiService.createInspiration(content.trim(), verse_reference, verse_text,
         verse_reference ? (verse_reference.includes('Coran') ? 'Coran' : 'Bible') : undefined,
         images, videoUrl
       );
-      const data = await apiService.getInspirations();
-      if (data && Array.isArray(data)) {
-        setPosts(data.map(mapServerPost));
-      }
-    } catch {}
+      if (!created || !created.id) throw new Error('Réponse serveur vide');
+      const mapped = mapServerPost(created);
+      setPosts(prev => prev.map(p => p.id === tempId ? mapped : p));
+      handleAddXP(30);
+      // Rafraîchissement de fond : on ne remplace toute la liste par celle
+      // du serveur que si la publication créée y figure bien — sinon on
+      // garde l'état courant, pour ne jamais faire disparaître un post
+      // qui vient d'être enregistré.
+      try {
+        const data = await apiService.getInspirations();
+        if (data && Array.isArray(data) && data.some((it: any) => String(it.id) === String(created.id))) {
+          setPosts(data.map(mapServerPost));
+        }
+      } catch { /* le post créé reste affiché via le remplacement ci-dessus */ }
+      return true;
+    } catch (e) {
+      setPosts(prev => prev.filter(p => p.id !== tempId));
+      alert("La publication n'a pas pu être enregistrée. Vérifiez votre connexion, puis réessayez : votre texte et vos photos sont restés dans le cadre de publication.");
+      return false;
+    }
   };
 
   const handleLikePost = async (postId: string) => {
