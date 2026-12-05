@@ -4,13 +4,14 @@ import { paymentService } from '../services/paymentService';
 import SupportContributionForm from './SupportContribution';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Page « Soutenir SpiritTalk » — le principe (décision de Marilyne,
-// 2026-12-04) : SpiritTalk s'utilise librement et gratuitement au début.
-// Après un temps d'utilisation, une contribution de soutien (montant
-// libre, minimum 50 FCFA) est demandée pour continuer ; une fois payée,
-// elle n'est plus jamais redemandée. Cette page permet aussi de
-// contribuer volontairement à tout moment. La lecture de la Bible et du
-// Coran reste gratuite.
+// Page « Aider l'application » — le principe (décision de Marilyne,
+// 2026-12-04, affichage revu le 2026-12-05) : SpiritTalk s'utilise
+// librement et gratuitement au début. Après un temps d'utilisation,
+// une contribution est demandée pour continuer ; une fois payée, elle
+// n'est plus jamais redemandée. AUCUN montant n'est affiché (décision
+// du 2026-12-05) : chacun écrit lui-même le montant de son aide. Cette
+// page permet aussi d'aider volontairement à tout moment. La lecture
+// de la Bible et du Coran reste gratuite.
 //
 // Retour de FedaPay : l'utilisateur revient sur le site avec
 // ?id=<transaction>&status=<statut>. Le statut dans l'URL n'est JAMAIS
@@ -117,13 +118,14 @@ const PricingView: React.FC<PricingViewProps> = ({ user }) => {
   return (
     <div className="space-y-6">
       <div className="text-center space-y-2">
-        <h2 className="font-serif text-3xl font-bold text-emerald-deep dark:text-gold-bright">Soutenir SpiritTalk</h2>
+        <h2 className="font-serif text-3xl font-bold text-emerald-deep dark:text-gold-bright">Aider l'application</h2>
         <p className="text-slate-500 dark:text-slate-300 max-w-xl mx-auto">
           SpiritTalk s'utilise librement et gratuitement pour découvrir.
           Après un moment d'utilisation, nous demandons une petite
-          contribution pour continuer — le montant est libre, à partir de
-          50 FCFA, et elle n'est demandée qu'une seule fois. Vous pouvez
-          aussi contribuer dès maintenant, si le cœur vous en dit.
+          contribution pour continuer — c'est vous qui choisissez le
+          montant de votre aide, sans aucun prix imposé, et elle n'est
+          demandée qu'une seule fois. Vous pouvez aussi aider dès
+          maintenant, si le cœur vous en dit.
         </p>
       </div>
 
@@ -154,7 +156,7 @@ const PricingView: React.FC<PricingViewProps> = ({ user }) => {
             <h3 className="font-serif text-xl font-bold">Tout est inclus</h3>
           </div>
           <p className="mt-3">
-            <span className="text-3xl font-bold">0 FCFA</span>
+            <span className="text-3xl font-bold">Gratuit</span>
             <span className="text-slate-500"> — pour commencer</span>
           </p>
           <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
@@ -176,11 +178,14 @@ const PricingView: React.FC<PricingViewProps> = ({ user }) => {
         <div className="rounded-3xl border-2 border-jewel-teal/60 dark:border-gold-bright/50 bg-white dark:bg-charcoal-card p-6 flex flex-col shadow-lg shadow-jewel-teal/10">
           <div className="flex items-center gap-2 text-emerald-deep dark:text-gold-bright">
             <Heart className="w-5 h-5" />
-            <h3 className="font-serif text-xl font-bold">Contribuer</h3>
+            <h3 className="font-serif text-xl font-bold">Aider l'application</h3>
           </div>
           <p className="mt-3">
             <span className="text-3xl font-bold">Montant libre</span>
-            <span className="text-slate-500"> — dès 50 FCFA</span>
+          </p>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+            Aucun prix imposé : vous écrivez vous-même le montant de
+            votre aide, selon votre cœur.
           </p>
           <ul className="mt-5 space-y-3 text-sm flex-grow">
             {CONTRIBUTION_HELPS.map((f) => (
@@ -203,7 +208,7 @@ const PricingView: React.FC<PricingViewProps> = ({ user }) => {
             <div className="mt-6">
               {supporter && (
                 <div className="mb-4 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-emerald-medium to-jewel-teal text-white font-semibold py-3 px-4">
-                  <ShieldCheck className="w-5 h-5" /> Vous soutenez déjà SpiritTalk — merci !
+                  <ShieldCheck className="w-5 h-5" /> Vous aidez déjà SpiritTalk — merci !
                 </div>
               )}
               <SupportContributionForm />
