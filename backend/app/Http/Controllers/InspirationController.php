@@ -30,17 +30,41 @@ class InspirationController extends Controller {
     }
 
     public function store(Request $request) {
-        $request->validate([
-            'content' => 'required|string',
+        // Le texte n'est plus exigé à lui tout seul : une publication
+        // composée uniquement d'une photo (ou d'une vidéo) est valide.
+        // Avant ce correctif, « content => required » rejetait en 422
+        // toute photo publiée sans texte, et le client avalait l'erreur —
+        // la publication disparaissait au rechargement. On exige donc au
+        // moins UN élément : texte, image ou vidéo.
+        $validated = $request->validate([
+            'content' => 'nullable|string',
             'verse_reference' => 'nullable|string',
             'verse_text' => 'nullable|string',
             'source' => 'nullable|string',
             'images' => 'nullable|array',
+            'images.*' => 'string|max:2000000',
             'video_url' => 'nullable|string',
             'is_public' => 'boolean'
         ]);
 
-        $inspiration = $request->user()->inspirations()->create($request->all());
+        $hasText = isset($validated['content']) && trim($validated['content']) !== '';
+        $hasImages = !empty($validated['images']);
+        $hasVideo = !empty($validated['video_url']);
+        if (!$hasText && !$hasImages && !$hasVideo) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'content' => 'Écrivez un texte ou ajoutez une photo pour publier.',
+            ]);
+        }
+
+        $inspiration = $request->user()->inspirations()->create([
+            'content' => $validated['content'] ?? '',
+            'verse_reference' => $validated['verse_reference'] ?? null,
+            'verse_text' => $validated['verse_text'] ?? null,
+            'source' => $validated['source'] ?? null,
+            'images' => $validated['images'] ?? null,
+            'video_url' => $validated['video_url'] ?? null,
+            'is_public' => $validated['is_public'] ?? true,
+        ]);
         $inspiration->load(['user', 'comments.user']);
 
         $user = $request->user();
