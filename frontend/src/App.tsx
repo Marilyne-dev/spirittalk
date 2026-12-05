@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useEffect, useRef, startTransition } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Home, Sparkles, Search, User, Award, Moon, Sun, Bell, Users, MessageCircle, Phone, PhoneOff, Music, Video, Crown } from 'lucide-react';
+import { Home, Sparkles, Search, User, Award, Moon, Sun, Bell, Users, MessageCircle, Phone, PhoneOff, Music, Video, Crown, BookOpen } from 'lucide-react';
 import { ChatMessage, Bookmark, Note, InspirationCard, Religion, CommunityPost, Friend, DirectMessage, SpiritNotification } from './types';
 import HomeView from './components/HomeView';
 import ChatView from './components/ChatView';
@@ -936,27 +936,44 @@ export default function App() {
     setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
   };
 
-  const handleUpdateProfile = async (updates: { name: string; email: string; religion: Religion; avatar: string; profession?: string; password?: string; currentPassword?: string }) => {
+  const handleUpdateProfile = async (updates: { name: string; email: string; religion: Religion; avatar: string; profession?: string; password?: string; currentPassword?: string }): Promise<boolean> => {
     // Changement de mot de passe : endpoint dédié, avec le mot de passe
     // actuel. En cas d'échec, on s'arrête avant de toucher au profil.
     if (updates.password) {
       if (!updates.currentPassword) {
         alert("Pour changer votre mot de passe, saisissez d'abord votre mot de passe actuel.");
-        return;
+        return false;
       }
       try {
         await apiService.changePassword(updates.currentPassword, updates.password);
       } catch (e: any) {
         alert(e?.message || "Impossible de changer le mot de passe.");
-        return;
+        return false;
       }
     }
     const { password: _password, currentPassword: _currentPassword, ...profileUpdates } = updates;
-    const result = await apiService.updateProfile(profileUpdates);
-    const finalUser = result?.user ? result.user : { ...user, ...profileUpdates };
-    setUser(finalUser);
-    localStorage.setItem('spirittalk_user', JSON.stringify(finalUser));
-    alert("Profil spirituel mis à jour avec succès !");
+    try {
+      const result = await apiService.updateProfile(profileUpdates);
+      const finalUser = result?.user ? result.user : { ...user, ...profileUpdates };
+      setUser(finalUser);
+      localStorage.setItem('spirittalk_user', JSON.stringify(finalUser));
+      alert("Profil spirituel mis à jour avec succès !");
+      return true;
+    } catch (e: any) {
+      // Échec serveur : on resynchronise l'affichage sur la vérité du
+      // serveur (sinon la copie locale optimiste laisse croire que le
+      // changement est enregistré alors qu'il ne l'est pas), et on le
+      // dit clairement à l'utilisateur au lieu de fermer en silence.
+      try {
+        const serverProfile = await apiService.getProfile();
+        if (serverProfile) {
+          setUser(serverProfile);
+          localStorage.setItem('spirittalk_user', JSON.stringify(serverProfile));
+        }
+      } catch { /* on garde l'utilisateur courant */ }
+      alert("La modification n'a pas pu être enregistrée. Vérifiez votre connexion, puis réessayez.");
+      return false;
+    }
   };
 
   const handleLogout = async () => {
@@ -1266,7 +1283,8 @@ export default function App() {
 
           {/* Main Content */}
           <div className="flex-grow md:pl-20 flex flex-col">
-              <header className="sticky top-0 w-full z-40 flex justify-between items-center px-4 md:px-8 h-16 bg-cream-base/80 dark:bg-charcoal-dark/85 backdrop-blur-md border-b border-cream-darker dark:border-charcoal-light/10">
+              <header className="sticky top-0 w-full z-40 bg-cream-base/80 dark:bg-charcoal-dark/85 backdrop-blur-md border-b border-cream-darker dark:border-charcoal-light/10">
+                <div className="flex justify-between items-center px-4 md:px-8 h-16">
                 <h1 className="font-serif text-xl md:text-2xl font-bold tracking-tight text-emerald-deep dark:text-gold-bright">SpiritTalk</h1>
                 <div className="flex items-center gap-2">
                   <div className="hidden sm:flex items-center gap-1 bg-emerald-medium/5 dark:bg-charcoal-card px-3 py-1.5 rounded-lg border border-emerald-medium/10">
@@ -1314,6 +1332,40 @@ export default function App() {
                     )}
                   </div>
                 </div>
+                </div>
+
+                {/* Accès rapides en HAUT (mobile) — demande de Marilyne du
+                    2026-12-05 : la barre du bas ne garde que 3 onglets
+                    (Accueil, Guide, Lecture) ; les autres fonctions vivent
+                    ici, en boutons étiquetés sous l'en-tête. */}
+                <div className="md:hidden flex gap-2 px-4 pb-3 overflow-x-auto no-scrollbar">
+                  {[
+                    { tab: 'community', icon: <Users className="w-4 h-4" />, label: 'Communauté' },
+                    { tab: 'inbox', icon: <MessageCircle className="w-4 h-4" />, label: 'Messages', badge: Object.values(unreadCounts).reduce((a, b) => a + b, 0) },
+                    { tab: 'choir', icon: <Music className="w-4 h-4" />, label: 'Chants' },
+                    { tab: 'videos', icon: <Video className="w-4 h-4" />, label: 'Vidéos' },
+                    { tab: 'profile', icon: <User className="w-4 h-4" />, label: 'Profil' },
+                    { tab: 'pricing', icon: <Crown className="w-4 h-4" />, label: 'Aider' },
+                  ].map(({ tab, icon, label, badge }) => (
+                    <button
+                      key={tab}
+                      onClick={() => setCurrentTab(tab as any)}
+                      className={`relative flex items-center gap-1.5 px-3 py-2 rounded-full border text-[11px] font-bold whitespace-nowrap transition-all active:scale-95 ${
+                        currentTab === tab
+                          ? "bg-gradient-to-br from-emerald-medium to-jewel-teal text-white border-transparent shadow-md shadow-jewel-teal/25"
+                          : "bg-white/70 dark:bg-charcoal-card/70 text-slate-500 dark:text-cream-base/70 border-cream-darker dark:border-charcoal-light/15 hover:text-emerald-medium dark:hover:text-gold-bright"
+                      }`}
+                    >
+                      {icon}
+                      <span>{label}</span>
+                      {badge && badge > 0 && (
+                        <span className="bg-red-500 text-white text-[8px] font-black rounded-full px-1 min-w-[14px] text-center">
+                          {badge}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
               </header>
 
                   <main className="flex-grow p-4 md:p-8 max-w-[1000px] mx-auto w-full">
@@ -1359,30 +1411,22 @@ export default function App() {
 
           </div>
 
-          {/* Bottom Nav Mobile */}
+          {/* Bottom Nav Mobile — 3 onglets seulement (demande de Marilyne
+              du 2026-12-05) : les fonctions cœur. Les autres accès sont
+              en haut, sous l'en-tête (voir « Accès rapides »). */}
           <nav className="md:hidden fixed bottom-0 w-full z-50 flex justify-around items-center h-20 pb-safe bg-cream-base/90 dark:bg-charcoal-card/90 backdrop-blur-md border-t border-cream-darker dark:border-charcoal-light/10 shadow-lg">
             {[
               { tab: 'home', icon: <Home className="w-5 h-5 mb-1" />, label: 'Accueil' },
-              { tab: 'community', icon: <Users className="w-5 h-5 mb-1" />, label: 'Communauté' },
-              { tab: 'inbox', icon: <MessageCircle className="w-5 h-5 mb-1" />, label: 'Messages', badge: Object.values(unreadCounts).reduce((a, b) => a + b, 0) },
-             { tab: 'choir', icon: <Music className="w-5 h-5 mb-1" />, label: 'Chants' },
-             { tab: 'videos', icon: <Video className="w-5 h-5 mb-1" />, label: 'Vidéos' },
-              { tab: 'chat', icon: <Sparkles className="w-5 h-5 mb-1" />, label: 'IA' },
-              { tab: 'profile', icon: <User className="w-5 h-5 mb-1" />, label: 'Profil' },
-              { tab: 'pricing', icon: <Crown className="w-5 h-5 mb-1" />, label: 'Aider' },
-            ].map(({ tab, icon, label, badge }) => (
+              { tab: 'chat', icon: <Sparkles className="w-5 h-5 mb-1" />, label: 'Guide' },
+              { tab: 'search', icon: <BookOpen className="w-5 h-5 mb-1" />, label: 'Lecture' },
+            ].map(({ tab, icon, label }) => (
               <button
                 key={tab}
                 onClick={() => setCurrentTab(tab as any)}
                 className={`flex flex-col items-center justify-center p-2 text-xs font-semibold relative ${currentTab === tab ? "text-emerald-deep dark:text-gold-bright" : "text-slate-400 hover:text-slate-600"}`}
               >
                 {icon}
-                <span className="text-[9px] tracking-wide font-medium">{label}</span>
-                {badge && badge > 0 && (
-                  <span className="absolute top-1 right-1 bg-red-500 text-white text-[8px] font-black rounded-full px-1 min-w-[14px] text-center">
-                    {badge}
-                  </span>
-                )}
+                <span className="text-[10px] tracking-wide font-medium">{label}</span>
               </button>
             ))}
           </nav>

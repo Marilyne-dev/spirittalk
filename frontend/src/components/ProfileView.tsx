@@ -15,7 +15,7 @@ interface ProfileViewProps {
   onDeleteNote: (id: string) => void;
   onNavigateToChatWithQuery: (initialPrompt: string) => void;
   hasCheckedInToday: boolean;
-  onUpdateProfile: (updates: { name: string; email: string; religion: Religion; avatar: string; profession?: string; password?: string; currentPassword?: string }) => void;
+  onUpdateProfile: (updates: { name: string; email: string; religion: Religion; avatar: string; profession?: string; password?: string; currentPassword?: string }) => Promise<boolean>;
   onLogout: () => void;
 }
 
@@ -94,20 +94,72 @@ export default function ProfileView({
     setShowAddForm(false);
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdateProfile({
-      name: editName,
-      email: editEmail,
-      religion: editReligion,
-      avatar: editAvatar,
-      profession: editProfession,
-      password: editPassword || undefined,
-      currentPassword: editCurrentPassword || undefined
-    });
-    setEditPassword("");
-    setEditCurrentPassword("");
-    setIsEditing(false);
+    if (isSavingProfile) return;
+    setIsSavingProfile(true);
+    try {
+      const ok = await onUpdateProfile({
+        name: editName,
+        email: editEmail,
+        religion: editReligion,
+        avatar: editAvatar,
+        profession: editProfession,
+        password: editPassword || undefined,
+        currentPassword: editCurrentPassword || undefined
+      });
+      // On ne ferme le panneau QUE si le serveur a bien enregistré :
+      // sinon l'utilisateur garde le formulaire ouvert pour réessayer.
+      if (ok) {
+        setEditPassword("");
+        setEditCurrentPassword("");
+        setIsEditing(false);
+      }
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  // Compresse une photo importée (max 512 px, JPEG) avant de la convertir
+  // en base64 : une photo de téléphone brute pèse plusieurs Mo, ce qui
+  // rendait l'enregistrement du profil lent et fragile.
+  const handlePhotoSelected = (file: File) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxSize = 512;
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('canvas indisponible');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setEditAvatar(canvas.toDataURL('image/jpeg', 0.85));
+      } catch {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const base64Str = event.target?.result as string;
+          if (base64Str) setEditAvatar(base64Str);
+        };
+        reader.readAsDataURL(file);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const base64Str = event.target?.result as string;
+        if (base64Str) setEditAvatar(base64Str);
+      };
+      reader.readAsDataURL(file);
+    };
+    img.src = objectUrl;
   };
 
   return (
@@ -122,12 +174,14 @@ export default function ProfileView({
               setEditEmail(user?.email || "");
               setEditReligion(user?.religion || "Mixte");
               setEditAvatar(user?.avatar || AVATAR_OPTIONS[0]);
+              setEditProfession(user?.profession || "");
               setIsEditing(!isEditing);
             }}
-            className="p-2 text-slate-400 hover:text-emerald-medium dark:hover:text-gold-bright hover:bg-cream-base dark:hover:bg-charcoal-light/30 rounded-xl transition-all"
+            className="flex items-center gap-1.5 px-3 py-2 text-slate-500 hover:text-emerald-medium dark:hover:text-gold-bright hover:bg-cream-base dark:hover:bg-charcoal-light/30 rounded-xl transition-all border border-cream-darker dark:border-charcoal-light/15 bg-white/70 dark:bg-charcoal-card/70"
             title="Modifier le Profil / Paramètres"
           >
-            <Settings className="w-5 h-5" />
+            <Settings className="w-4 h-4" />
+            <span className="text-[11px] font-bold uppercase tracking-wider">Paramètres</span>
           </button>
           <button
             onClick={onLogout}
@@ -260,7 +314,7 @@ export default function ProfileView({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[10px] uppercase font-bold tracking-wider text-emerald-light dark:text-emerald-fixed block">
-                    Nom Complet
+                    Nom et prénom
                   </label>
                   <input
                     type="text"
@@ -397,22 +451,14 @@ export default function ProfileView({
                       className="flex flex-col items-center justify-center w-12 h-12 rounded-full border-2 border-dashed border-slate-300 dark:border-charcoal-light/30 cursor-pointer bg-slate-50/50 dark:bg-charcoal-dark hover:bg-slate-100 dark:hover:bg-charcoal-card transition-all"
                     >
                       <Plus className="w-5 h-5 text-slate-500 dark:text-cream-base" />
-                      <input 
-                        type="file" 
-                        accept="image/*" 
-                        className="hidden" 
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
-                          if (file) {
-                            const reader = new FileReader();
-                            reader.onload = (event) => {
-                              const base64Str = event.target?.result as string;
-                              if (base64Str) {
-                                setEditAvatar(base64Str);
-                              }
-                            };
-                            reader.readAsDataURL(file);
-                          }
+                          if (file) handlePhotoSelected(file);
+                          e.target.value = "";
                         }}
                       />
                     </label>
@@ -430,9 +476,10 @@ export default function ProfileView({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-medium text-white dark:bg-emerald-fixed dark:text-charcoal-dark rounded-xl text-xs font-semibold hover:bg-emerald-deep"
+                  disabled={isSavingProfile}
+                  className="px-4 py-2 bg-emerald-medium text-white dark:bg-emerald-fixed dark:text-charcoal-dark rounded-xl text-xs font-semibold hover:bg-emerald-deep disabled:opacity-60"
                 >
-                  Enregistrer les modifications
+                  {isSavingProfile ? "Enregistrement..." : "Enregistrer les modifications"}
                 </button>
               </div>
             </form>

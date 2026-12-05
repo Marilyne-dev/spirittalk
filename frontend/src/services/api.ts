@@ -142,48 +142,28 @@ export const apiService = {
     return await response.json();
   },
 
-  async updateProfile(updates: { name?: string; email?: string; religion?: 'Chrétienne' | 'Musulmane' | 'Mixte'; avatar?: string }) {
-    const savedUserStr = localStorage.getItem('spirittalk_user');
-    const current = savedUserStr ? JSON.parse(savedUserStr) : null;
-    if (current) {
-      const updatedUser = { ...current, ...updates };
-      localStorage.setItem('spirittalk_user', JSON.stringify(updatedUser));
-      const currentSimulatedStr = localStorage.getItem('spirittalk_simulated_users');
-      const currentSimulated = currentSimulatedStr ? JSON.parse(currentSimulatedStr) : [];
-      const updatedList = currentSimulated.map((u: any) => {
-        if (u.email.toLowerCase() === current.email.toLowerCase() || u.id?.toString() === current.id?.toString()) {
-          return { ...u, ...updates };
-        }
-        return u;
-      });
-      const exists = currentSimulated.some((u: any) => u.email.toLowerCase() === current.email.toLowerCase() || u.id?.toString() === current.id?.toString());
-      if (!exists) {
-        updatedList.push(updatedUser);
-      }
-      localStorage.setItem('spirittalk_simulated_users', JSON.stringify(updatedList));
-    }
-
-    try {
-      // Le mot de passe ne transite JAMAIS par /user/update : il a son
-      // endpoint dédié (/user/change-password, avec mot de passe actuel).
-      const { password: _pw, currentPassword: _cpw, ...safeUpdates } = updates as any;
-      const response = await fetch(`${API_BASE_URL}/user/update`, {
-        method: 'POST',
-        headers: getHeaders(),
-        body: JSON.stringify(safeUpdates),
-      });
-      if (!response.ok) throw new Error('Erreur lors de la mise à jour du profil');
-      const data = await response.json();
-      localStorage.setItem('spirittalk_user', JSON.stringify(data.user || data));
-      return data;
-    } catch (error) {
-      console.warn("Laravel Backend Profile Update failed, using local simulation", error);
-      const savedUserStr = localStorage.getItem('spirittalk_user');
-      const current = savedUserStr ? JSON.parse(savedUserStr) : { id: 1, name: 'Seeker', email: 'seeker@example.com', religion: 'Mixte', xp_points: 1200, level: 'Explorateur Sage' };
-      const updatedUser = { ...current, ...updates };
-      localStorage.setItem('spirittalk_user', JSON.stringify(updatedUser));
-      return { user: updatedUser };
-    }
+  async updateProfile(updates: { name?: string; email?: string; religion?: 'Chrétienne' | 'Musulmane' | 'Mixte'; avatar?: string; profession?: string }) {
+    // Le SERVEUR est la seule source de vérité pour le profil.
+    // Ancien comportement (bug corrigé le 2026-12-05) : la fonction
+    // écrivait d'abord en local, puis, si le serveur répondait une
+    // erreur (ex. photo trop grande pour l'ancienne colonne avatar),
+    // elle prétendait quand même que tout avait réussi. Au rechargement,
+    // getProfile() réécrasait la copie locale avec les données serveur
+    // et les modifications « disparaissaient ». Désormais : aucune
+    // écriture locale avant la réponse, et toute erreur est propagée
+    // à l'appelant pour être montrée à l'utilisateur.
+    // Le mot de passe ne transite JAMAIS par /user/update : il a son
+    // endpoint dédié (/user/change-password, avec mot de passe actuel).
+    const { password: _pw, currentPassword: _cpw, ...safeUpdates } = updates as any;
+    const response = await fetch(`${API_BASE_URL}/user/update`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(safeUpdates),
+    });
+    if (!response.ok) throw new Error('Erreur lors de la mise à jour du profil');
+    const data = await response.json();
+    localStorage.setItem('spirittalk_user', JSON.stringify(data.user || data));
+    return data;
   },
 
   async uploadAudio(base64: string): Promise<string | null> {
