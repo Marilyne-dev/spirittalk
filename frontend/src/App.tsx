@@ -1233,7 +1233,7 @@ export default function App() {
                 { tab: 'videos', icon: <Video className="w-5 h-5" />, title: 'Vidéos' },
                 { tab: 'search', icon: <Search className="w-5 h-5" />, title: 'Rechercher' },
                 { tab: 'profile', icon: <User className="w-5 h-5" />, title: 'Mon Profil' },
-                { tab: 'pricing', icon: <Crown className="w-5 h-5" />, title: 'Soutenir SpiritTalk' },
+                { tab: 'pricing', icon: <Crown className="w-5 h-5" />, title: 'Aider l\'application' },
               ].map(({ tab, icon, title, badge }) => (
                 <button
                   key={tab}
@@ -1369,7 +1369,7 @@ export default function App() {
              { tab: 'videos', icon: <Video className="w-5 h-5 mb-1" />, label: 'Vidéos' },
               { tab: 'chat', icon: <Sparkles className="w-5 h-5 mb-1" />, label: 'IA' },
               { tab: 'profile', icon: <User className="w-5 h-5 mb-1" />, label: 'Profil' },
-              { tab: 'pricing', icon: <Crown className="w-5 h-5 mb-1" />, label: 'Soutenir' },
+              { tab: 'pricing', icon: <Crown className="w-5 h-5 mb-1" />, label: 'Aider' },
             ].map(({ tab, icon, label, badge }) => (
               <button
                 key={tab}

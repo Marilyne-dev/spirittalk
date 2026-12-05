@@ -8,7 +8,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Contributions de soutien FedaPay (montant libre, minimum 50 FCFA).
+ * Contributions de soutien FedaPay (montant écrit librement par
+ * l'utilisateur — aucun prix affiché côté interface, décision de
+ * Marilyne du 2026-12-05).
  *
  * Modèle (décision de Marilyne, 2026-12-04) : l'application s'utilise
  * gratuitement au début ; après un temps d'utilisation, une contribution
@@ -66,16 +68,13 @@ class PaymentController extends Controller {
         $support = config('fedapay.support');
         $itemKey = $support['item_key'];
 
-        // Montant libre, mais borné côté serveur : entier entre le
-        // minimum et le plafond configurés. Tout le reste est refusé.
+        // Montant libre, mais borné techniquement côté serveur : entier
+        // entre le minimum et le plafond configurés. Tout le reste est
+        // refusé — avec un message neutre qui ne montre aucun chiffre.
         $amount = filter_var($request->input('amount'), FILTER_VALIDATE_INT);
         if ($amount === false || $amount < (int) $support['min_amount'] || $amount > (int) $support['max_amount']) {
             return response()->json([
-                'message' => 'Le montant de la contribution doit être un nombre entier entre '
-                    . number_format((int) $support['min_amount'], 0, ',', ' ')
-                    . ' et '
-                    . number_format((int) $support['max_amount'], 0, ',', ' ')
-                    . ' FCFA.',
+                'message' => 'Ce montant ne peut pas être traité par le paiement Mobile Money. Essayez un autre montant.',
             ], 422);
         }
 

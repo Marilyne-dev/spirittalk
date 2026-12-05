@@ -1,36 +1,35 @@
 import React, { useState } from 'react';
 import { Heart, Loader2 } from 'lucide-react';
 import { paymentService } from '../services/paymentService';
-import {
-  SUPPORT_MAX_AMOUNT,
-  SUPPORT_MIN_AMOUNT,
-  SUPPORT_QUICK_AMOUNTS,
-  isValidSupportAmount,
-} from '../services/supportGate';
+import { isValidSupportAmount } from '../services/supportGate';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Formulaire de contribution de soutien (montant libre) — partagé entre
-// la page « Soutenir SpiritTalk » et le message de contribution affiché
-// après un temps d'utilisation. Le montant est choisi par l'utilisateur
-// (minimum 50 FCFA) et revérifié côté serveur ; le paiement se fait sur
-// la page sécurisée de FedaPay.
+// Formulaire « Aider l'application » — partagé entre la page
+// « Aider l'application » et le message affiché après un temps
+// d'utilisation.
+//
+// Décision de Marilyne (2026-12-05) : AUCUN montant n'est affiché —
+// ni boutons de prix, ni minimum, ni exemple chiffré — pour ne pas
+// donner l'impression de forcer les gens à donner une somme précise.
+// La personne écrit elle-même, dans un seul champ libre, le montant
+// qu'elle veut donner. La validation technique existe toujours (côté
+// client et côté serveur), mais les messages d'erreur ne montrent
+// aucun chiffre. Le paiement se fait sur la page sécurisée de FedaPay.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SupportContributionForm: React.FC = () => {
-  const [selected, setSelected] = useState<number>(SUPPORT_QUICK_AMOUNTS[1]);
   const [custom, setCustom] = useState<string>('');
-  const [useCustom, setUseCustom] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const amount = useCustom ? Number(custom) : selected;
-  const valid = isValidSupportAmount(amount);
+  const amount = Number(custom);
+  const valid = custom.trim() !== '' && isValidSupportAmount(amount);
 
   const handleContribute = async () => {
     setError(null);
     if (!valid) {
       setError(
-        `Le montant doit être un nombre entier entre ${SUPPORT_MIN_AMOUNT} et ${SUPPORT_MAX_AMOUNT.toLocaleString('fr-FR')} FCFA.`,
+        'Ce montant ne peut pas être traité par le paiement Mobile Money. Essayez un autre montant.',
       );
       return;
     }
@@ -49,58 +48,25 @@ const SupportContributionForm: React.FC = () => {
     }
   };
 
-  const quickButtonClass = (active: boolean) =>
-    `rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all ${
-      active
-        ? 'border-transparent bg-gradient-to-br from-emerald-medium to-jewel-teal text-white dark:from-gold-bright dark:to-gold-muted dark:text-charcoal-dark shadow-lg shadow-jewel-teal/30'
-        : 'border-cream-darker dark:border-charcoal-light/20 bg-white dark:bg-charcoal-card hover:border-jewel-teal/60'
-    }`;
-
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2">
-        {SUPPORT_QUICK_AMOUNTS.map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => {
-              setUseCustom(false);
-              setSelected(value);
-              setError(null);
-            }}
-            className={quickButtonClass(!useCustom && selected === value)}
-          >
-            {value} FCFA
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => setUseCustom(true)}
-          className={quickButtonClass(useCustom)}
-        >
-          Autre montant
-        </button>
+      <div className="text-left">
+        <label htmlFor="spirit-support-amount" className="text-sm text-slate-500 dark:text-slate-300">
+          Écrivez le montant de votre aide, en francs CFA :
+        </label>
+        <input
+          id="spirit-support-amount"
+          type="number"
+          inputMode="numeric"
+          value={custom}
+          onChange={(e) => {
+            setCustom(e.target.value);
+            setError(null);
+          }}
+          placeholder="Le montant que vous voulez donner"
+          className="mt-1 w-full rounded-xl border border-cream-darker dark:border-charcoal-light/20 bg-white dark:bg-charcoal-card px-3 py-2.5 text-sm focus:border-jewel-teal focus:outline-none"
+        />
       </div>
-
-      {useCustom && (
-        <div className="mt-3 text-left">
-          <label htmlFor="spirit-support-custom-amount" className="text-sm text-slate-500 dark:text-slate-300">
-            Votre montant (minimum {SUPPORT_MIN_AMOUNT} FCFA) :
-          </label>
-          <input
-            id="spirit-support-custom-amount"
-            type="number"
-            inputMode="numeric"
-            min={SUPPORT_MIN_AMOUNT}
-            max={SUPPORT_MAX_AMOUNT}
-            step={1}
-            value={custom}
-            onChange={(e) => setCustom(e.target.value)}
-            placeholder="Ex. 500"
-            className="mt-1 w-full rounded-xl border border-cream-darker dark:border-charcoal-light/20 bg-white dark:bg-charcoal-card px-3 py-2.5 text-sm focus:border-jewel-teal focus:outline-none"
-          />
-        </div>
-      )}
 
       {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
 
@@ -117,7 +83,7 @@ const SupportContributionForm: React.FC = () => {
         ) : (
           <span className="flex items-center justify-center gap-2">
             <Heart className="w-4 h-4" />
-            Contribuer{valid ? ` — ${amount.toLocaleString('fr-FR')} FCFA` : ''}
+            Aider l'application
           </span>
         )}
       </button>

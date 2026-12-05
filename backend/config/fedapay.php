@@ -1,8 +1,9 @@
 <?php
 
 // ─────────────────────────────────────────────────────────────────────────────
-// FedaPay — contribution de soutien SpiritTalk (montant libre, minimum
-// 50 FCFA, validé côté serveur — voir config 'support' plus bas).
+// FedaPay — contribution de soutien SpiritTalk (montant écrit
+// librement par l'utilisateur, aucun prix affiché, borné et validé
+// côté serveur — voir config 'support' plus bas).
 //
 // MODE TEST (sandbox) par défaut : aucun argent réel ne bouge tant que
 // FEDAPAY_ENVIRONMENT vaut 'sandbox' et que la clé est une clé sandbox

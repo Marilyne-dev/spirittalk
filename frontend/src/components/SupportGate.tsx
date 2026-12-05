@@ -19,8 +19,9 @@ import SupportContributionForm from './SupportContribution';
 //  - comptes connectés uniquement ;
 //  - aucun blocage si le paiement n'est pas réellement actif côté
 //    serveur (enabled) : personne ne doit être bloqué sans pouvoir payer ;
-//  - aucun blocage sur la page « Soutenir » elle-même (c'est là que le
-//    retour de paiement est confirmé), ni pendant un quiz ou un appel ;
+//  - aucun blocage sur la page « Aider l'application » elle-même (c'est
+//    là que le retour de paiement est confirmé), ni pendant un quiz ou
+//    un appel ;
 //  - le compteur ne tourne que lorsque l'onglet est visible.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -30,7 +31,7 @@ const PERSIST_EVERY_SECONDS = 15;
 interface SupportGateProps {
   /** Identifiant du compte connecté (null si personne). */
   userId: string | null;
-  /** Vrai quand un écran prioritaire est ouvert (quiz, appel, page Soutenir). */
+  /** Vrai quand un écran prioritaire est ouvert (quiz, appel, page « Aider l'application »). */
   suppressed: boolean;
 }
 
@@ -131,13 +132,13 @@ const SupportGate: React.FC<SupportGateProps> = ({ userId, suppressed }) => {
           Vous utilisez SpiritTalk depuis un moment, et nous sommes heureux
           de cheminer avec vous. SpiritTalk est développée avec soin, de
           façon indépendante : pour continuer à l'utiliser et nous aider à
-          la faire grandir, nous vous demandons une petite contribution au
-          développement de l'application.
+          la faire grandir, nous vous demandons d'aider l'application par
+          une contribution libre, du montant que vous voulez.
         </p>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Le montant est libre, à partir de 50 FCFA. Cette contribution
-          n'est demandée qu'une seule fois : après votre paiement, vous ne
-          serez plus jamais interrompu.
+          Il n'y a ni prix ni montant imposé : c'est vous qui choisissez,
+          selon votre cœur. Cette aide n'est demandée qu'une seule fois :
+          après votre paiement, vous ne serez plus jamais interrompu.
         </p>
         <div className="mt-5">
           <SupportContributionForm />

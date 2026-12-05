@@ -1,5 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Contributions de soutien FedaPay — montant libre (minimum 50 FCFA).
+// Contributions de soutien FedaPay — montant écrit librement par
+// l'utilisateur (aucun prix affiché — décision du 2026-12-05).
 // Le frontend ne connaît JAMAIS la clé FedaPay : il demande au backend
 // Laravel de créer la transaction avec le montant choisi par
 // l'utilisateur (validé côté serveur), puis redirige vers la page de
