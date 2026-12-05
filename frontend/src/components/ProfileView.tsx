@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Award, Flame, Bookmark, PenSquare, Trash2, Copy, Check, Calendar, Plus, MessageSquare, BookOpen, Clock, X, Settings, LogOut, CheckCircle, Moon, Sparkles } from 'lucide-react';
 import { Bookmark as BookmarkType, Note, Religion } from '../types';
@@ -96,6 +96,31 @@ export default function ProfileView({
 
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
+  // Panneau Paramètres : référence pour le faire défiler à l'écran à
+  // l'ouverture. Correctif du 2026-12-05 : le panneau s'ouvre SOUS la
+  // grande carte profil ; sur téléphone, il se retrouvait entièrement
+  // hors de l'écran visible — le toucher sur le bouton semblait « mort »
+  // alors que le panneau s'ouvrait en bas, invisible. On fait donc
+  // défiler la page jusqu'au panneau dès qu'il s'ouvre.
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (isEditing && panelRef.current) {
+      const t = setTimeout(() => {
+        panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+      return () => clearTimeout(t);
+    }
+  }, [isEditing]);
+
+  const openSettings = () => {
+    setEditName(user?.name || "");
+    setEditEmail(user?.email || "");
+    setEditReligion(user?.religion || "Mixte");
+    setEditAvatar(user?.avatar || AVATAR_OPTIONS[0]);
+    setEditProfession(user?.profession || "");
+    setIsEditing(!isEditing);
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSavingProfile) return;
@@ -167,22 +192,12 @@ export default function ProfileView({
       
       {/* Profile Overview Banner */}
       <section className="bg-white dark:bg-charcoal-card rounded-3xl p-6 border border-cream-darker dark:border-charcoal-light/10 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 p-4 flex gap-2 z-10">
-          <button
-            onClick={() => {
-              setEditName(user?.name || "");
-              setEditEmail(user?.email || "");
-              setEditReligion(user?.religion || "Mixte");
-              setEditAvatar(user?.avatar || AVATAR_OPTIONS[0]);
-              setEditProfession(user?.profession || "");
-              setIsEditing(!isEditing);
-            }}
-            className="flex items-center gap-1.5 px-3 py-2 text-slate-500 hover:text-emerald-medium dark:hover:text-gold-bright hover:bg-cream-base dark:hover:bg-charcoal-light/30 rounded-xl transition-all border border-cream-darker dark:border-charcoal-light/15 bg-white/70 dark:bg-charcoal-card/70"
-            title="Modifier le Profil / Paramètres"
-          >
-            <Settings className="w-4 h-4" />
-            <span className="text-[11px] font-bold uppercase tracking-wider">Paramètres</span>
-          </button>
+        {/* Bouton Déconnexion seul en haut à droite : le bouton
+            Paramètres n'est PLUS ici — en position absolue, il se
+            retrouvait écrit SUR la photo de profil (demande de
+            Marilyne du 2026-12-05). Il est maintenant dans le flux,
+            sous le nom (voir colonne identité ci-dessous). */}
+        <div className="absolute top-0 right-0 p-4 z-10">
           <button
             onClick={onLogout}
             className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-all"
@@ -234,6 +249,20 @@ export default function ProfileView({
                 </span>
               </div>
             </div>
+
+            {/* Bouton Paramètres dans le flux normal, pleine largeur,
+                SOUS le nom et l'identifiant — il ne chevauche plus la
+                photo et offre une grande zone de toucher (correctif
+                du 2026-12-05, demandé par Marilyne). */}
+            <button
+              onClick={openSettings}
+              className="w-full max-w-xs flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-cream-darker dark:border-charcoal-light/15 bg-cream-base dark:bg-charcoal-light/20 text-emerald-deep dark:text-cream-base shadow-sm transition-all hover:bg-cream-darker/60 active:scale-[0.98]"
+              title="Modifier le Profil / Paramètres"
+              aria-expanded={isEditing}
+            >
+              <Settings className="w-4 h-4" />
+              <span className="text-xs font-bold uppercase tracking-wider">Paramètres</span>
+            </button>
           </div>
 
           {/* Level Progress & Actions */}
@@ -293,10 +322,11 @@ export default function ProfileView({
       <AnimatePresence>
         {isEditing && (
           <motion.div
+            ref={panelRef}
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="bg-cream-darker/40 dark:bg-charcoal-card rounded-2xl p-6 border border-emerald-medium/10 space-y-4 overflow-hidden"
+            className="bg-cream-darker/40 dark:bg-charcoal-card rounded-2xl p-6 border border-emerald-medium/10 space-y-4 overflow-hidden scroll-mt-32"
           >
             <div className="flex justify-between items-center">
               <h4 className="font-serif text-base font-bold text-emerald-deep dark:text-cream-base">
