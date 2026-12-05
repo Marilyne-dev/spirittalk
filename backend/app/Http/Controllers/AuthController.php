@@ -66,10 +66,13 @@ class AuthController extends Controller {
     public function updateProfile(Request $request) {
         $user = $request->user();
         $fields = $request->validate([
-            'name' => 'sometimes|string',
+            'name' => 'sometimes|string|max:255',
             'email' => 'sometimes|string|email',
             'religion' => 'sometimes|string|in:Chrétienne,Musulmane,Mixte',
-            'avatar' => 'sometimes|string'
+            // Photo de profil en base64 (data URL), compressée côté client :
+            // on autorise une large marge tout en bornant la taille du corps.
+            'avatar' => 'sometimes|nullable|string|max:6000000',
+            'profession' => 'sometimes|nullable|string|max:255'
         ]);
 
         $user->update($fields);
