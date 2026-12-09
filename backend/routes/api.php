@@ -252,18 +252,23 @@ Route::post('/upload/video', [App\Http\Controllers\UploadController::class, 'vid
 
 
 
-// ── Ajoute ces lignes dans routes/api.php dans le groupe auth:sanctum ────
+// ── Chorales et chansons ─────────────────────────────────────────────────
+// Ces routes DOIVENT être dans le groupe auth:sanctum : les contrôleurs
+// utilisent auth()->id() (auteur du chant, propriétaire de la chorale).
+// Placées hors du groupe, la création échouait en erreur 500 (user_id null)
+// et l'ajout d'un chant semblait « échouer en silence » (rapport v4).
+Route::middleware('auth:sanctum')->group(function () {
+    // Chorales
+    Route::get('/chorales', [App\Http\Controllers\ChoraleController::class, 'index']);
+    Route::post('/chorales', [App\Http\Controllers\ChoraleController::class, 'store']);
+    Route::get('/chorales/{id}', [App\Http\Controllers\ChoraleController::class, 'show']);
 
-// Chorales
-Route::get('/chorales', [App\Http\Controllers\ChoraleController::class, 'index']);
-Route::post('/chorales', [App\Http\Controllers\ChoraleController::class, 'store']);
-Route::get('/chorales/{id}', [App\Http\Controllers\ChoraleController::class, 'show']);
-
-// Chansons d'une chorale
-Route::get('/chorales/{choraleId}/chansons', [App\Http\Controllers\ChansonController::class, 'index']);
-Route::post('/chansons', [App\Http\Controllers\ChansonController::class, 'store']);
-Route::post('/chansons/{id}/download', [App\Http\Controllers\ChansonController::class, 'download']);
-Route::post('/chansons/{id}/ecouter', [App\Http\Controllers\ChansonController::class, 'ecouter']);
+    // Chansons d'une chorale
+    Route::get('/chorales/{choraleId}/chansons', [App\Http\Controllers\ChansonController::class, 'index']);
+    Route::post('/chansons', [App\Http\Controllers\ChansonController::class, 'store']);
+    Route::post('/chansons/{id}/download', [App\Http\Controllers\ChansonController::class, 'download']);
+    Route::post('/chansons/{id}/ecouter', [App\Http\Controllers\ChansonController::class, 'ecouter']);
+});
 // ── Paiements FedaPay — déblocage « Premium » à 200 FCFA (sandbox par défaut) ──
 // Le webhook est public (appelé par les serveurs FedaPay) ; le déblocage n'est
 // accordé qu'après revérification du statut réel via l'API FedaPay.
