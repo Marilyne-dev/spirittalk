@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\FavoriteVerse;
+use App\Services\XpService;
 use Illuminate\Http\Request;
 
 class FavoriteVerseController extends Controller {
@@ -21,13 +22,15 @@ class FavoriteVerseController extends Controller {
         ]);
 
         $favorite = $request->user()->favoriteVerses()->create($request->all());
-        
-        // Ajouter des points XP pour la dévotion
-        $user = $request->user();
-        $user->increment('xp_points', 15);
-        $this->updateUserLevel($user);
 
-        return response()->json($favorite, 201);
+        // Points XP pour la dévotion, via XpService (plafonds journaliers).
+        $xpGained = XpService::award($request->user(), 'favorite', 15);
+
+        $payload = $favorite->toArray();
+        $payload['xp_gained'] = $xpGained;
+        $payload['total_xp'] = $request->user()->refresh()->xp_points;
+
+        return response()->json($payload, 201);
     }
 
     public function destroy(Request $request, $id) {

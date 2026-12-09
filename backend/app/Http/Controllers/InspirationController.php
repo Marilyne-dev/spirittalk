@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Inspiration;
+use App\Services\XpService;
 use Illuminate\Http\Request;
 use Pusher\Pusher;
 
@@ -67,8 +68,9 @@ class InspirationController extends Controller {
         ]);
         $inspiration->load(['user', 'comments.user']);
 
+        // +30 XP pour une publication, via XpService (plafonds journaliers).
         $user = $request->user();
-        $user->increment('xp_points', 30);
+        XpService::award($user, 'post', 30);
 
         // ── Diffusion temps réel du nouveau post ─────────────────────────
         try {

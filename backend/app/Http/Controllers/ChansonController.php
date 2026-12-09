@@ -49,6 +49,18 @@ class ChansonController extends Controller
             'duree'        => 'nullable|string|max:20',
         ]);
 
+        // Un chant entièrement vide (ni audio, ni image, ni paroles) est
+        // refusé avec un message clair — avant cela, l'échec restait
+        // silencieux ou incompréhensible côté application (rapport v4).
+        $hasAudio = $request->hasFile('audio') || !empty($request->audio_base64);
+        $hasImage = $request->hasFile('image') || !empty($request->audio_base64_image);
+        $hasText = trim((string) $request->texte) !== '';
+        if (!$hasAudio && !$hasImage && !$hasText) {
+            return response()->json([
+                'message' => 'Ajoutez un fichier audio, un enregistrement, les paroles ou une image : un chant vide ne peut pas être enregistré.',
+            ], 422);
+        }
+
         $audioUrl = null;
         $imageUrl = null;
         $format   = null;
@@ -80,6 +92,20 @@ class ChansonController extends Controller
                 Storage::disk('public')->put('chansons_audio/' . $filename, $data);
                 $audioUrl = config('app.url') . '/storage/chansons_audio/' . $filename;
                 $taille   = strlen($data);
+            }
+        }
+
+        // ── Image des paroles (base64 envoyé par l'application) ─────────
+        // Le frontend envoie l'image des paroles dans le champ
+        // `audio_base64_image` ; avant ce correctif, ce champ n'était
+        // jamais lu et l'image disparaissait en silence.
+        if ($request->audio_base64_image && !$imageUrl) {
+            $base64 = $request->audio_base64_image;
+            if (preg_match('/^data:image\/(\w+);base64,/', $base64, $match)) {
+                $data     = base64_decode(substr($base64, strpos($base64, ',') + 1));
+                $filename = 'img_' . uniqid() . '_' . time() . '.' . $match[1];
+                Storage::disk('public')->put('chansons_images/' . $filename, $data);
+                $imageUrl = config('app.url') . '/storage/chansons_images/' . $filename;
             }
         }
 

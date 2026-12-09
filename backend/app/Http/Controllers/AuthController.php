@@ -22,15 +22,23 @@ class AuthController extends Controller {
             'religion' => 'required|string|in:Chrétienne,Musulmane,Mixte'
         ]);
 
+        // Avatar par défaut : les initiales du nom, dans une couleur
+        // stable propre à chaque compte. Avant cela, TOUS les comptes
+        // recevaient l'une de deux mêmes photos Unsplash selon leur
+        // religion — le rapport v4 signalait des « avatars identiques
+        // pour tous les utilisateurs ».
+        $palette = ['1D3557', '759486', 'B08968', '5B7553', '7A6C5D', '476072'];
+        $bg = $palette[crc32(strtolower($fields['username'])) % count($palette)];
+        $defaultAvatar = 'https://ui-avatars.com/api/?name=' . urlencode($fields['name'])
+            . '&background=' . $bg . '&color=fff&size=200';
+
         $user = User::create([
             'name' => $fields['name'],
             'username' => $fields['username'],
             'email' => $fields['email'],
             'password' => bcrypt($fields['password']),
             'religion' => $fields['religion'],
-            'avatar' => $fields['religion'] === 'Chrétienne' 
-                ? 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?q=80&w=200' 
-                : 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200'
+            'avatar' => $defaultAvatar
         ]);
 
         $token = $user->createToken('spirittalktoken')->plainTextToken;

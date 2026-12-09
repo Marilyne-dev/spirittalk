@@ -8,6 +8,7 @@ use App\Http\Controllers\FriendshipController;
 use App\Http\Controllers\DirectMessageController;
 use App\Http\Controllers\QuizScoreController;
 use App\Http\Controllers\ChatMessageController;
+use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\SocialAuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -71,6 +72,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Plans de Lecture & Progression
     Route::get('/reading-plans', [ReadingPlanController::class, 'index']);
     Route::post('/reading-progress', [ReadingPlanController::class, 'updateProgress']);
+
+    // Présence quotidienne (+50 XP une fois par jour, côté serveur)
+    Route::post('/check-in', [CheckInController::class, 'store']);
 });
 
 Route::get('/test-final', function() { return 'ok'; });

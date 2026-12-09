@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ChatMessage;
+use App\Services\XpService;
 use Illuminate\Http\Request;
 
 class ChatMessageController extends Controller {
@@ -35,7 +36,21 @@ class ChatMessageController extends Controller {
             'scripture_quote' => $fields['scripture_quote'] ?? null,
         ]);
 
-        return response()->json($this->formatMessage($message), 201);
+        // XP côté serveur UNIQUEMENT : +15 par question posée au guide,
+        // plafonné par XpService (3 questions rémunérées par jour, plafond
+        // global quotidien). Avant ce correctif, le serveur n'attribuait
+        // rien et le frontend se créditait lui-même +15 à chaque réponse —
+        // une ferme d'XP illimitée (rapport v4).
+        $xpGained = 0;
+        if ($fields['role'] === 'user') {
+            $xpGained = XpService::award($request->user(), 'ai_question', 15);
+        }
+
+        $payload = $this->formatMessage($message);
+        $payload['xp_gained'] = $xpGained;
+        $payload['total_xp'] = $request->user()->refresh()->xp_points;
+
+        return response()->json($payload, 201);
     }
 
     private function formatMessage(ChatMessage $message): array {

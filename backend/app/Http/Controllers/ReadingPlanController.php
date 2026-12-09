@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ReadingPlan;
 use App\Models\ReadingProgress;
+use App\Services\XpService;
 use Illuminate\Http\Request;
 
 class ReadingPlanController extends Controller {
@@ -36,51 +37,68 @@ class ReadingPlanController extends Controller {
         return response()->json($plansWithProgress);
     }
 
+    /**
+     * Avance la progression d'UN jour — décision entièrement côté serveur.
+     *
+     * Avant ce correctif, le client envoyait lui-même `current_day`,
+     * `percentage` et `completed` : après un rechargement, l'état local
+     * désynchronisé permettait de regagner +15 XP à chaque clic sur
+     * « Marquer comme lu » (ferme d'XP du rapport v4). Désormais le
+     * client ne dit que « avance ce plan » ; le serveur avance d'un seul
+     * jour par jour calendaire, calcule le pourcentage et la complétion,
+     * et attribue les XP via XpService (plafonds journaliers).
+     */
     public function updateProgress(Request $request) {
         $request->validate([
-            'reading_plan_id' => 'required|exists:reading_plans,id',
-            'current_day' => 'required|integer',
-            'percentage' => 'required|integer',
-            'completed' => 'required|boolean'
+            'reading_plan_id' => 'required|exists:reading_plans,id'
         ]);
 
-        $existing = ReadingProgress::where('user_id', $request->user()->id)
-            ->where('reading_plan_id', $request->reading_plan_id)
-            ->first();
+        $user = $request->user();
+        $plan = ReadingPlan::findOrFail($request->reading_plan_id);
 
-        $oldDay = $existing ? (int) $existing->current_day : 0;
-        $wasCompleted = $existing ? (bool) $existing->completed : false;
-
-        $progress = ReadingProgress::updateOrCreate(
+        $progress = ReadingProgress::firstOrCreate(
             [
-                'user_id' => $request->user()->id,
-                'reading_plan_id' => $request->reading_plan_id
+                'user_id' => $user->id,
+                'reading_plan_id' => $plan->id
             ],
             [
-                'current_day' => $request->current_day,
-                'percentage' => $request->percentage,
-                'completed' => $request->completed
+                'current_day' => 0,
+                'percentage' => 0,
+                'completed' => false
             ]
         );
 
-        // Points XP : +15 uniquement quand un NOUVEAU jour de lecture est
-        // réellement franchi (pas de gain en re-cliquant le même jour), et
-        // bonus de complétion +150 une seule fois, à la première complétion.
+        $today = now()->toDateString();
         $xpGained = 0;
-        if ((int) $request->current_day > $oldDay) {
-            $xpGained += 15;
-        }
-        if ($request->completed && !$wasCompleted) {
-            $xpGained += 150;
-        }
-        if ($xpGained > 0) {
-            $request->user()->increment('xp_points', $xpGained);
+        $advanced = false;
+        $alreadyAdvancedToday = false;
+
+        if ((bool) $progress->completed) {
+            // Plan déjà terminé : aucun avancement, aucun XP.
+        } elseif ($progress->last_advanced_on === $today) {
+            $alreadyAdvancedToday = true;
+        } else {
+            $wasCompleted = (bool) $progress->completed;
+            $progress->current_day = min((int) $progress->current_day + 1, (int) $plan->duration_days);
+            $progress->percentage = (int) round($progress->current_day / max(1, (int) $plan->duration_days) * 100);
+            $progress->completed = $progress->current_day >= (int) $plan->duration_days;
+            $progress->last_advanced_on = $today;
+            $progress->save();
+            $advanced = true;
+
+            $xpGained += XpService::award($user, 'reading_day', 15);
+            if ($progress->completed && !$wasCompleted) {
+                $xpGained += XpService::award($user, 'reading_complete', 150);
+            }
         }
 
         return response()->json([
             'success' => true,
             'progress' => $progress,
-            'xp_gained' => $xpGained
+            'xp_gained' => $xpGained,
+            'total_xp' => $user->refresh()->xp_points,
+            'advanced' => $advanced,
+            'already_advanced_today' => $alreadyAdvancedToday
         ]);
     }
 }

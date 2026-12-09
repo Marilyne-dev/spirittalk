@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\UserNote;
+use App\Services\XpService;
 use Illuminate\Http\Request;
 
 class UserNoteController extends Controller {
@@ -21,11 +22,15 @@ class UserNoteController extends Controller {
 
         $note = $request->user()->notes()->create($request->all());
 
-        // Récompense XP
-        $user = $request->user();
-        $user->increment('xp_points', 25); // Écrire des notes stimule la sagesse !
-        
-        return response()->json($note, 201);
+        // Récompense XP via XpService (plafonds journaliers) : écrire des
+        // notes stimule la sagesse — dans la limite de 3 notes par jour.
+        $xpGained = XpService::award($request->user(), 'note', 25);
+
+        $payload = $note->toArray();
+        $payload['xp_gained'] = $xpGained;
+        $payload['total_xp'] = $request->user()->refresh()->xp_points;
+
+        return response()->json($payload, 201);
     }
 
     public function destroy(Request $request, $id) {

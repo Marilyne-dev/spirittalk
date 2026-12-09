@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\QuizScore;
+use App\Services\XpService;
 use Illuminate\Http\Request;
 
 class QuizScoreController extends Controller {
@@ -32,9 +33,11 @@ class QuizScoreController extends Controller {
 
         $score = $user->quizScores()->create($request->all());
 
-        $xpGained = $alreadyCompletedToday ? 0 : $request->score * 20; // 20 XP par bonne réponse
-        if ($xpGained > 0) {
-            $user->increment('xp_points', $xpGained);
+        // 20 XP par bonne réponse, une seule fois par jour, via XpService
+        // (journalisation + plafond global quotidien).
+        $xpGained = 0;
+        if (!$alreadyCompletedToday) {
+            $xpGained = XpService::award($user, 'quiz', (int) $request->score * 20);
         }
 
         return response()->json([
@@ -44,7 +47,7 @@ class QuizScoreController extends Controller {
             'score' => $score,
             'xp_gained' => $xpGained,
             'already_completed_today' => $alreadyCompletedToday,
-            'total_xp' => $user->xp_points
+            'total_xp' => $user->refresh()->xp_points
         ]);
     }
 }

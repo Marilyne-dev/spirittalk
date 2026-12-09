@@ -51,19 +51,54 @@ class BrevoApiTransport extends AbstractTransport
 
         $payload = $this->buildPayload($email);
 
-        try {
-            $response = Http::withHeaders([
-                'api-key' => $this->apiKey,
-                'accept' => 'application/json',
-                'content-type' => 'application/json',
-            ])->timeout(30)->post(self::API_URL, $payload);
-        } catch (\Throwable $e) {
-            Log::error('Brevo API : échec réseau lors de l\'envoi d\'un e-mail.', [
+        // Jusqu'à 3 tentatives pour les échecs transitoires (réseau,
+        // erreur 5xx ou 429 de Brevo) : un e-mail de bienvenue ou de
+        // réinitialisation perdu à cause d'un hoquet réseau était la
+        // cause probable des « mot de passe oublié » intermittents du
+        // rapport de test v4. Les refus définitifs (4xx : expéditeur
+        // non validé, clé invalide…) ne sont pas retentés.
+        $maxAttempts = 3;
+        $response = null;
+        $lastNetworkError = null;
+
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            try {
+                $response = Http::withHeaders([
+                    'api-key' => $this->apiKey,
+                    'accept' => 'application/json',
+                    'content-type' => 'application/json',
+                ])->timeout(30)->post(self::API_URL, $payload);
+                $lastNetworkError = null;
+            } catch (\Throwable $e) {
+                $lastNetworkError = $e;
+                $response = null;
+            }
+
+            $retryable = $lastNetworkError !== null
+                || ($response !== null && ($response->serverError() || $response->status() === 429));
+
+            if (!$retryable || $attempt === $maxAttempts) {
+                break;
+            }
+
+            Log::warning('Brevo API : tentative d\'envoi échouée, nouvel essai.', [
                 'subject' => $email->getSubject(),
-                'error' => $e->getMessage(),
+                'attempt' => $attempt,
+                'status' => $response?->status(),
+                'error' => $lastNetworkError?->getMessage(),
             ]);
 
-            throw new TransportException('Brevo API : échec réseau — '.$e->getMessage(), 0, $e);
+            // Petite pause croissante entre les tentatives (1 s, puis 3 s).
+            usleep($attempt === 1 ? 1_000_000 : 3_000_000);
+        }
+
+        if ($lastNetworkError !== null) {
+            Log::error('Brevo API : échec réseau lors de l\'envoi d\'un e-mail.', [
+                'subject' => $email->getSubject(),
+                'error' => $lastNetworkError->getMessage(),
+            ]);
+
+            throw new TransportException('Brevo API : échec réseau — '.$lastNetworkError->getMessage(), 0, $lastNetworkError);
         }
 
         if ($response->failed()) {
