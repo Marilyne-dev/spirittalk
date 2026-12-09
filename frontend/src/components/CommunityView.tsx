@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { CommunityPost, Friend, SpiritNotification, Religion, PostComment } from '../types';
 import { apiService } from '../services/api';
+import { shareText } from '../utils/share';
 
 interface CommunityViewProps {
   user: any;
@@ -519,8 +520,7 @@ export default function CommunityView({
                     </button>
                     <button
                       onClick={() => {
-                        navigator.clipboard.writeText(`"${post.content}" — Partagé par @${post.username} sur SpiritTalk`);
-                        alert("Partage copié !");
+                        void shareText(`"${post.content}" — Partagé par @${post.username} sur SpiritTalk`, 'Partage copié !');
                       }}
                       className="flex items-center gap-1.5 text-slate-400 hover:text-slate-600 font-bold"
                     >

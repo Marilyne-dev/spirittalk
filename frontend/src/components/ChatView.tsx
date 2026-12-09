@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, Send, Mic, Bookmark, Check, Share2, Loader2, MicOff, Volume2, Square } from 'lucide-react';
 import { ChatMessage } from '../types';
 import { speechService } from '../services/speechService';
+import { shareText } from '../utils/share';
 import MarkdownText from './MarkdownText';
 
 interface ChatViewProps {
@@ -147,11 +148,10 @@ export default function ChatView({
   };
 
   const handleShareMessage = (msg: ChatMessage) => {
-    const shareText = msg.scriptureQuote
+    const text = msg.scriptureQuote
       ? `"${msg.scriptureQuote.text}" — ${msg.scriptureQuote.reference}\n\nGuidance: ${msg.text}`
       : msg.text;
-    navigator.clipboard.writeText(shareText);
-    alert("Message copié dans le presse-papiers !");
+    void shareText(text, 'Message copié dans le presse-papiers !');
   };
 
   return (

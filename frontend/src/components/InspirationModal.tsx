@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { X, BookOpen, Clock, Tag, Share2, Bookmark } from 'lucide-react';
 import { InspirationCard } from '../types';
+import { shareText } from '../utils/share';
 
 interface InspirationModalProps {
   card: InspirationCard | null;
@@ -13,8 +14,7 @@ export default function InspirationModal({ card, onClose, onBookmark }: Inspirat
   if (!card) return null;
 
   const handleShare = () => {
-    navigator.clipboard.writeText(`"${card.title}" - Une réflexion spirituelle sur SpiritTalk.\n${card.description}`);
-    alert("Lien de réflexion copié dans le presse-papiers !");
+    void shareText(`"${card.title}" - Une réflexion spirituelle sur SpiritTalk.\n${card.description}`, 'Lien de réflexion copié dans le presse-papiers !');
   };
 
   const handleBookmarkThis = () => {
