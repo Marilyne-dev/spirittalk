@@ -62,7 +62,13 @@ class ChoraleController extends Controller
         $chorale->load('user:id,name,avatar');
 
         // ── Diffusion temps réel Pusher : tout le monde voit la nouvelle chorale ──
-        broadcast(new NouvelleChorale($chorale));
+        // Même garde-fou que pour les chansons : la diffusion ne doit jamais
+        // transformer une création réussie en erreur 500.
+        try {
+            broadcast(new NouvelleChorale($chorale));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json($chorale, 201);
     }

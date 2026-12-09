@@ -126,7 +126,16 @@ class ChansonController extends Controller
         $chanson->load('user:id,name,avatar');
 
         // ── Diffusion temps réel Pusher : tout le monde voit la nouvelle chanson ──
-        broadcast(new NouvelleChanson($chanson));
+        // La diffusion est un confort, jamais un bloquant : si elle échoue
+        // (service temps réel indisponible, etc.), le chant reste enregistré
+        // et la réponse doit rester un succès — avant ce garde-fou, un échec
+        // de diffusion transformait l'ajout en erreur 500 alors même que le
+        // chant était déjà en base (rapport v4 : « échec silencieux »).
+        try {
+            broadcast(new NouvelleChanson($chanson));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json($chanson, 201);
     }
