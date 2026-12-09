@@ -15,6 +15,9 @@ import SupportGate from './components/SupportGate';
 import QuizModal from './components/QuizModal';
 import InspirationModal from './components/InspirationModal';
 import AuthView from './components/AuthView';
+import LegalView, { LegalSection } from './components/LegalView';
+import ErrorBoundary from './components/ErrorBoundary';
+import { avatarFor } from './utils/avatar';
 import { apiService } from './services/api';
 import { generateLocalAiResponse } from './services/localAiService';
 import { pusherService } from './services/pusherService';
@@ -62,7 +65,7 @@ function mapServerPost(item: any): CommunityPost {
     id: item.id.toString(),
     name: item.user?.name || 'Anonyme',
     username: item.user?.username || 'user',
-    avatar: item.user?.avatar || 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?q=80&w=200',
+    avatar: avatarFor(item.user?.name, item.user?.avatar),
     content: item.content,
     religion: item.user?.religion || 'Mixte',
     likes: item.likes || item.likes_count || 0,
@@ -75,7 +78,7 @@ function mapServerPost(item: any): CommunityPost {
     comments: Array.isArray(item.comments) ? item.comments.map((c: any) => ({
       id: String(c.id),
       authorName: c.user?.name || 'Anonyme',
-      authorAvatar: c.user?.avatar || 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?q=80&w=200',
+      authorAvatar: avatarFor(c.user?.name, c.user?.avatar),
       content: c.content,
       time: new Date(c.created_at).toLocaleDateString('fr-FR'),
     })) : [],
@@ -217,7 +220,9 @@ export default function App() {
     })();
   }, []);
 
-  const [currentTab, setCurrentTab] = useState<'home' | 'community' | 'inbox' | 'chat' | 'search' | 'profile' | 'choir' | 'videos' | 'pricing'>('home');
+  const [currentTab, setCurrentTab] = useState<'home' | 'community' | 'inbox' | 'chat' | 'search' | 'profile' | 'choir' | 'videos' | 'pricing' | 'legal'>('home');
+  const [legalSection, setLegalSection] = useState<LegalSection>('cgu');
+  const [inboxTarget, setInboxTarget] = useState<{ id: string; at: number } | null>(null);
   const [darkMode, setDarkMode] = useState<boolean>(false);
   // Ajoute cet état après les autres useState
     const [showNotifications, setShowNotifications] = useState(false);
@@ -375,9 +380,17 @@ export default function App() {
     setFriends(readScoped<Friend[]>('spirittalk_friends', scopedUid, []));
     setDirectMessages(readScoped<DirectMessage[]>('spirittalk_direct_messages', scopedUid, []));
     setNotifications(readScoped<SpiritNotification[]>('spirittalk_notifications', scopedUid, []));
-    // Le serveur fait foi pour les favoris et le journal du compte connecté.
-    apiService.getBookmarks().then(list => { if (Array.isArray(list)) setBookmarks(list); }).catch(() => {});
-    apiService.getNotes().then(list => { if (Array.isArray(list)) setNotes(list); }).catch(() => {});
+    // Le serveur fait foi pour les favoris et le journal du compte
+    // connecté — mais seulement quand il répond : null signifie
+    // « injoignable » et l'état local du compte est alors conservé
+    // (avant, une erreur réseau effaçait favoris et notes de l'écran).
+    apiService.getBookmarks().then(list => { if (list) setBookmarks(list); }).catch(() => {});
+    apiService.getNotes().then(list => { if (list) setNotes(list); }).catch(() => {});
+    // XP : le total du SERVEUR remplace la copie locale (qui pouvait
+    // contenir des points auto-attribués par d'anciennes versions).
+    apiService.getProfile().then(p => {
+      if (p && typeof p.xp_points === 'number') setXp(p.xp_points);
+    }).catch(() => {});
   }, [user]);
 
 
@@ -396,6 +409,47 @@ export default function App() {
       setUnreadCounts(counts);
     }).catch(() => {});
   }, [user]);
+
+  // Notifications construites à partir de l'activité RÉELLE du compte :
+  // demandes d'amitié reçues et messages non lus, tels que le serveur les
+  // connaît. Avant ce correctif, les notifications ne naissaient que
+  // d'événements reçus pendant la session ouverte — un compte avec de
+  // l'activité en attente affichait « Aucune notification » (rapport v4).
+  useEffect(() => {
+    if (!user) return;
+    setNotifications(prev => {
+      const additions: SpiritNotification[] = [];
+      friends.filter(f => f.status === 'pending_received').forEach(f => {
+        const id = `notif_req_${f.id}`;
+        if (!prev.some(n => n.id === id)) {
+          additions.push({
+            id,
+            title: `Demande d'amitié de ${f.name}`,
+            description: `${f.name} souhaite se connecter avec vous. (id:${f.id})`,
+            time: "En attente",
+            isRead: false,
+            type: 'friend_request'
+          });
+        }
+      });
+      Object.entries(unreadCounts).forEach(([senderId, count]) => {
+        if (!count) return;
+        const id = `notif_msg_${senderId}`;
+        if (!prev.some(n => n.id === id)) {
+          const sender = friends.find(f => String(f.id) === String(senderId));
+          additions.push({
+            id,
+            title: 'Nouveaux messages',
+            description: `${sender?.name || 'Un membre'} vous a envoyé ${count} message${count > 1 ? 's' : ''} non lu${count > 1 ? 's' : ''}.`,
+            time: "En attente",
+            isRead: false,
+            type: 'message'
+          });
+        }
+      });
+      return additions.length ? [...additions, ...prev] : prev;
+    });
+  }, [user, friends, unreadCounts]);
 
   // Charger l'historique du chat IA (une fois par utilisateur).
   // On part du cache local DU COMPTE (jamais celui d'un autre compte), puis
@@ -723,7 +777,10 @@ export default function App() {
       try {
         const data = await apiService.getInspirations();
         if (data && Array.isArray(data)) {
-          setPosts(data.map(mapServerPost));
+          // Déduplication par identifiant normalisé : le même post ne
+          // doit jamais apparaître deux fois dans le fil (rapport v4).
+          const mapped = data.map(mapServerPost);
+          setPosts(Array.from(new Map(mapped.map(p => [String(p.id), p])).values()));
         }
       } catch {}
     };
@@ -760,7 +817,7 @@ export default function App() {
                 name: bu.name,
                 username: bu.username,
                 email: bu.email,
-                avatar: bu.avatar || "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?q=80&w=200",
+                avatar: avatarFor(bu.name, bu.avatar),
                 religion: bu.religion || 'Mixte',
                 profession: bu.profession || "Fidèle de la Communauté",
                 status,
@@ -803,7 +860,7 @@ export default function App() {
             name: bu.name,
             username: bu.username,
             email: bu.email,
-            avatar: bu.avatar || "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?q=80&w=200",
+            avatar: avatarFor(bu.name, bu.avatar),
             religion: bu.religion || 'Mixte',
             profession: bu.profession || "Fidèle de la Communauté",
             status,
@@ -814,14 +871,34 @@ export default function App() {
     } catch {}
   }, [user]);
 
-  const handleAddXP = (amount: number) => setXp(prev => prev + amount);
+  // Resynchronise l'affichage des XP sur le total du SERVEUR. Depuis le
+  // correctif du rapport v4, le frontend ne s'attribue plus jamais de
+  // points lui-même : chaque gain est décidé côté serveur (XpService),
+  // et cette fonction relit le total officiel après une action.
+  const syncXpFromServer = useCallback(() => {
+    apiService.getProfile().then(p => {
+      if (p && typeof p.xp_points === 'number') setXp(p.xp_points);
+    }).catch(() => {});
+  }, []);
 
-  const handleCheckIn = () => {
+  // Présence quotidienne : le serveur attribue +50 XP une seule fois
+  // par jour (avant, tout était local : effacer le stockage du
+  // navigateur permettait de regagner les points en boucle).
+  const handleCheckIn = async () => {
     if (hasCheckedInToday) return;
+    const res = await apiService.checkIn();
+    if (!res) {
+      alert("La présence n'a pas pu être enregistrée : le serveur ne répond pas. Vérifiez votre connexion, puis réessayez.");
+      return;
+    }
     setHasCheckedInToday(true);
-    setStreak(prev => prev + 1);
-    handleAddXP(50);
-    alert("Présence enregistrée ! +50 XP octroyés. Que votre journée soit paisible.");
+    if (typeof res.total_xp === 'number') setXp(res.total_xp);
+    if (res.xp_gained > 0) {
+      setStreak(prev => prev + 1);
+      alert("Présence enregistrée ! +50 XP octroyés. Que votre journée soit paisible.");
+    } else {
+      alert("Votre présence du jour est déjà enregistrée. Revenez demain !");
+    }
   };
 
   const handleAddBookmark = (verseText: string, reference: string, source: string) => {
@@ -829,13 +906,15 @@ export default function App() {
     const tempId = `bm_${Date.now()}`;
     const newBookmark: Bookmark = { id: tempId, verseText, reference, source, savedAt: "Aujourd'hui" };
     setBookmarks(prev => [newBookmark, ...prev]);
-    handleAddXP(10);
     // Persistance réelle côté serveur (le favori appartient au compte) ;
-    // l'identifiant temporaire est remplacé par celui du serveur.
+    // l'identifiant temporaire est remplacé par celui du serveur, et les
+    // XP affichés sont relus depuis le serveur (le serveur attribue
+    // +15, plafonné — le frontend ne s'attribue plus rien).
     void apiService.addBookmarkSimple(verseText, reference, source).then(saved => {
       if (saved && saved.id !== tempId) {
         setBookmarks(prev => prev.map(bm => bm.id === tempId ? saved : bm));
       }
+      syncXpFromServer();
     }).catch(() => {});
   };
 
@@ -850,12 +929,13 @@ export default function App() {
     const tempId = `note_${Date.now()}`;
     const note: Note = { ...newNote, id: tempId, date: "Aujourd'hui" };
     setNotes(prev => [note, ...prev]);
-    handleAddXP(20);
-    // Persistance réelle côté serveur (le journal appartient au compte).
+    // Persistance réelle côté serveur (le journal appartient au compte) ;
+    // XP relus depuis le serveur après l'enregistrement.
     void apiService.addNote(newNote.title, newNote.content, newNote.category).then(saved => {
       if (saved && saved.id !== tempId) {
         setNotes(prev => prev.map(n => n.id === tempId ? saved : n));
       }
+      syncXpFromServer();
     }).catch(() => {});
   };
 
@@ -874,7 +954,12 @@ export default function App() {
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
     setChatMessages(prev => [...prev, userMsg]);
-    void apiService.saveChatMessage(userMsg);
+    // L'enregistrement du message de l'utilisateur déclenche
+    // l'attribution des XP CÔTÉ SERVEUR (+15 plafonné par jour) : on
+    // affiche le total officiel renvoyé, jamais un calcul local.
+    void apiService.saveChatMessage(userMsg).then(res => {
+      if (res && typeof res.total_xp === 'number') setXp(res.total_xp);
+    }).catch(() => {});
     setIsGenerating(true);
 
     try {
@@ -910,7 +995,6 @@ export default function App() {
         };
         setChatMessages(prev => [...prev, aiMsg]);
         void apiService.saveChatMessage(aiMsg);
-        handleAddXP(15);
       }
     } catch (err: any) {
       const errorMsg: ChatMessage = {
@@ -939,6 +1023,7 @@ export default function App() {
   const handleUpdateProfile = async (updates: { name: string; email: string; religion: Religion; avatar: string; profession?: string; password?: string; currentPassword?: string }): Promise<boolean> => {
     // Changement de mot de passe : endpoint dédié, avec le mot de passe
     // actuel. En cas d'échec, on s'arrête avant de toucher au profil.
+    let passwordChanged = false;
     if (updates.password) {
       if (!updates.currentPassword) {
         alert("Pour changer votre mot de passe, saisissez d'abord votre mot de passe actuel.");
@@ -946,6 +1031,7 @@ export default function App() {
       }
       try {
         await apiService.changePassword(updates.currentPassword, updates.password);
+        passwordChanged = true;
       } catch (e: any) {
         alert(e?.message || "Impossible de changer le mot de passe.");
         return false;
@@ -957,7 +1043,11 @@ export default function App() {
       const finalUser = result?.user ? result.user : { ...user, ...profileUpdates };
       setUser(finalUser);
       localStorage.setItem('spirittalk_user', JSON.stringify(finalUser));
-      alert("Profil spirituel mis à jour avec succès !");
+      // Confirmation explicite — le rapport v4 notait qu'aucune
+      // confirmation ne s'affichait après un changement de mot de passe.
+      alert(passwordChanged
+        ? "Mot de passe mis à jour avec succès ! Votre profil a également été enregistré."
+        : "Profil spirituel mis à jour avec succès !");
       return true;
     } catch (e: any) {
       // Échec serveur : on resynchronise l'affichage sur la vérité du
@@ -1013,7 +1103,7 @@ export default function App() {
       if (!created || !created.id) throw new Error('Réponse serveur vide');
       const mapped = mapServerPost(created);
       setPosts(prev => prev.map(p => p.id === tempId ? mapped : p));
-      handleAddXP(30);
+      syncXpFromServer();
       // Rafraîchissement de fond : on ne remplace toute la liste par celle
       // du serveur que si la publication créée y figure bien — sinon on
       // garde l'état courant, pour ne jamais faire disparaître un post
@@ -1045,12 +1135,11 @@ export default function App() {
     const newComment = {
       id: tempId,
       authorName: user.name || 'Chercheur anonyme',
-      authorAvatar: user.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200",
+      authorAvatar: avatarFor(user.name, user.avatar),
       content,
       time: "À l'instant"
     };
     setPosts(prev => prev.map(post => post.id === postId ? { ...post, comments: [...post.comments, newComment] } : post));
-    handleAddXP(10);
     // Persistance réelle côté serveur : sans cet appel, le commentaire
     // disparaissait au rechargement (bug signalé par le rapport de test).
     if (/^\d+$/.test(postId)) {
@@ -1146,7 +1235,6 @@ export default function App() {
       time: "À l'instant", isRead: false, type: 'friend_accept'
     };
     setNotifications(prev => [newNotif, ...prev]);
-    handleAddXP(40);
     try { await apiService.acceptFriendRequest(friendId); } catch {}
   };
 
@@ -1392,11 +1480,12 @@ export default function App() {
               </header>
 
                   <main className="flex-grow p-4 md:p-8 max-w-[1000px] mx-auto w-full">
+                    <ErrorBoundary key={currentTab}>
                       {currentTab === 'home' && (
-                        <HomeView user={user} xp={xp} streak={streak} onOpenQuiz={() => setIsQuizOpen(true)} onSelectInspiration={setSelectedInspiration} onBookmark={handleAddBookmark} onAddXP={handleAddXP} onNavigateToChatWithQuery={handleNavigateToChatWithQuery} posts={posts} onAddPost={handleCreatePost} onLikePost={handleLikePost} />
+                        <HomeView user={user} xp={xp} streak={streak} onOpenQuiz={() => setIsQuizOpen(true)} onSelectInspiration={setSelectedInspiration} onBookmark={handleAddBookmark} onSyncXP={(total?: number) => { if (typeof total === 'number') setXp(total); else syncXpFromServer(); }} onNavigateToChatWithQuery={handleNavigateToChatWithQuery} posts={posts} onAddPost={handleCreatePost} onLikePost={handleLikePost} />
                       )}
                       {currentTab === 'community' && (
-                        <CommunityView user={user} posts={posts} friends={friends} notifications={notifications} onAddPost={handleCreatePost} onLikePost={handleLikePost} onAddComment={handleAddComment} onSendFriendRequest={handleSendFriendRequest} onAcceptFriendRequest={handleAcceptFriendRequest} onRemoveFriend={handleRemoveFriend} onClearNotification={(notifId) => setNotifications(prev => prev.filter(n => n.id !== notifId))} onNavigateToChat={() => setCurrentTab('inbox')} onSearchMembers={handleSearchMembers} />
+                        <CommunityView user={user} posts={posts} friends={friends} notifications={notifications} onAddPost={handleCreatePost} onLikePost={handleLikePost} onAddComment={handleAddComment} onSendFriendRequest={handleSendFriendRequest} onAcceptFriendRequest={handleAcceptFriendRequest} onRemoveFriend={handleRemoveFriend} onClearNotification={(notifId) => setNotifications(prev => prev.filter(n => n.id !== notifId))} onNavigateToChat={(friendId?: string) => { if (friendId) setInboxTarget({ id: friendId, at: Date.now() }); setCurrentTab('inbox'); }} onSearchMembers={handleSearchMembers} />
                       )}
                       {currentTab === 'inbox' && (
                         <InboxView
@@ -1404,6 +1493,8 @@ export default function App() {
                           friends={friends}
                           messages={directMessages}
                           unreadCounts={unreadCounts}
+                          targetFriendId={inboxTarget?.id}
+                          targetNonce={inboxTarget?.at}
                           onSendMessage={handleSendDirectMessage}
                           onSimulateTyping={handleSimulateTyping}
                           onSelectFriend={(friendId) => {
@@ -1430,7 +1521,21 @@ export default function App() {
                       {currentTab === 'profile' && (
                         <ProfileView user={user} xp={xp} streak={streak} bookmarks={bookmarks} notes={notes} onCheckIn={handleCheckIn} onRemoveBookmark={handleRemoveBookmark} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} onNavigateToChatWithQuery={handleNavigateToChatWithQuery} hasCheckedInToday={hasCheckedInToday} onUpdateProfile={handleUpdateProfile} onLogout={handleLogout} />
                       )}
-                    </main>
+                      {currentTab === 'legal' && (
+                        <LegalView initialSection={legalSection} />
+                      )}
+                    </ErrorBoundary>
+                  </main>
+
+                  {/* Pied de page : liens légaux (CGU, confidentialité,
+                      mentions légales) — absents avant ce correctif. */}
+                  <footer className="px-4 pt-2 pb-24 md:pb-8 text-center">
+                    <div className="flex flex-wrap justify-center gap-x-5 gap-y-1 text-[10px] font-semibold text-slate-400 dark:text-cream-base/40">
+                      <button onClick={() => { setLegalSection('cgu'); setCurrentTab('legal'); }} className="hover:text-emerald-medium dark:hover:text-gold-bright hover:underline">Conditions d'utilisation</button>
+                      <button onClick={() => { setLegalSection('confidentialite'); setCurrentTab('legal'); }} className="hover:text-emerald-medium dark:hover:text-gold-bright hover:underline">Confidentialité</button>
+                      <button onClick={() => { setLegalSection('mentions'); setCurrentTab('legal'); }} className="hover:text-emerald-medium dark:hover:text-gold-bright hover:underline">Mentions légales</button>
+                    </div>
+                  </footer>
 
           </div>
 
@@ -1460,7 +1565,7 @@ export default function App() {
               suppressed={isQuizOpen || !!activeCall || !!incomingCall || currentTab === 'pricing'}
             />
             {isQuizOpen && (
-              <QuizModal isOpen={isQuizOpen} onClose={() => setIsQuizOpen(false)} onQuizComplete={(xpGained, result) => { if (!hasCheckedInToday) { setHasCheckedInToday(true); setStreak(prev => prev + 1); } if (result) { void apiService.saveQuizScore(result.score, result.totalQuestions, result.theme, result.source).then((res: any) => { const gained = typeof res?.xp_gained === 'number' ? res.xp_gained : 0; if (gained > 0) { handleAddXP(gained); } if (res?.already_completed_today) { alert("Vous avez déjà complété le quiz aujourd'hui : ses points ne sont comptés qu'une fois par jour. Revenez demain !"); } }).catch(() => {}); } }} />
+              <QuizModal isOpen={isQuizOpen} onClose={() => setIsQuizOpen(false)} onQuizComplete={(xpGained, result) => { if (!hasCheckedInToday) { setHasCheckedInToday(true); setStreak(prev => prev + 1); } if (result) { void apiService.saveQuizScore(result.score, result.totalQuestions, result.theme, result.source).then((res: any) => { if (typeof res?.total_xp === 'number') { setXp(res.total_xp); } else { syncXpFromServer(); } if (res?.already_completed_today) { alert("Vous avez déjà complété le quiz aujourd'hui : ses points ne sont comptés qu'une fois par jour. Revenez demain !"); } }).catch(() => {}); } }} />
             )}
             {selectedInspiration && (
               <InspirationModal card={selectedInspiration} onClose={() => setSelectedInspiration(null)} onBookmark={handleAddBookmark} />

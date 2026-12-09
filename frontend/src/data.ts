@@ -152,18 +152,18 @@ export const READING_PLANS: ReadingPlan[] = [
   {
     id: 'plan_peace',
     title: "La Paix Intérieure",
-    progress: 65,
+    progress: 0,
     category: "Paix",
     totalChapters: 7,
-    currentChapter: 4
+    currentChapter: 0
   },
   {
     id: 'plan_wisdom',
     title: "Sagesse des Anciens",
-    progress: 12,
+    progress: 0,
     category: "Sagesse",
     totalChapters: 10,
-    currentChapter: 1
+    currentChapter: 0
   },
   {
     id: 'plan_forgiveness',

@@ -12,7 +12,7 @@ interface HomeViewProps {
   onOpenQuiz: () => void;
   onSelectInspiration: (card: InspirationCard) => void;
   onBookmark: (text: string, reference: string, source: string) => void;
-  onAddXP: (amount: number) => void;
+  onSyncXP: (totalXp?: number) => void;
   onNavigateToChatWithQuery?: (prompt: string) => void;
   posts?: CommunityPost[];
   onAddPost?: (content: string, images?: string[], videoUrl?: string, verse_reference?: string, verse_text?: string) => Promise<boolean>;
@@ -77,7 +77,7 @@ export default function HomeView({
   onOpenQuiz,
   onSelectInspiration,
   onBookmark,
-  onAddXP,
+  onSyncXP,
   onNavigateToChatWithQuery,
   posts: parentPosts,
   onAddPost,
@@ -188,27 +188,35 @@ export default function HomeView({
     return true; // Mixte shows all
   });
 
-  const handleIncrementProgress = (planId: string) => {
-    setPlans(prevPlans =>
-      prevPlans.map(p => {
-        if (p.id === planId) {
-          const nextChapter = Math.min(p.currentChapter + 1, p.totalChapters);
-          const nextProgress = Math.round((nextChapter / p.totalChapters) * 100);
-          
-          if (nextChapter > p.currentChapter) {
-            onAddXP(15); // +15 XP for reading a chapter
-            apiService.updateReadingProgress(planId, nextChapter, nextProgress, nextChapter === p.totalChapters);
-          }
-          
-          return {
-            ...p,
-            currentChapter: nextChapter,
-            progress: nextProgress
-          };
-        }
-        return p;
-      })
-    );
+  // Avancement d'un plan : le SERVEUR décide. Il avance d'un seul jour
+  // par jour calendaire, recalcule le pourcentage et attribue les XP.
+  // Avant ce correctif, l'écran incrémentait localement et se créditait
+  // +15 XP à chaque clic — après un rechargement, l'état désynchronisé
+  // permettait de regagner les points en boucle (rapport v4).
+  const [isAdvancingPlan, setIsAdvancingPlan] = useState(false);
+  const handleIncrementProgress = async (planId: string) => {
+    if (isAdvancingPlan) return;
+    setIsAdvancingPlan(true);
+    try {
+      const res = await apiService.advanceReadingPlan(planId);
+      if (!res) {
+        alert("Le serveur ne répond pas pour le moment : votre progression n'a pas été modifiée. Vérifiez votre connexion, puis réessayez.");
+        return;
+      }
+      if (res.progress) {
+        setPlans(prevPlans => prevPlans.map(p => p.id === planId
+          ? { ...p, currentChapter: res.progress.current_day, progress: res.progress.percentage }
+          : p));
+      }
+      if (typeof res.total_xp === 'number') onSyncXP(res.total_xp);
+      if (res.already_advanced_today) {
+        alert("Vous avez déjà marqué la lecture d'aujourd'hui pour ce plan. Revenez demain pour le jour suivant !");
+      } else if (res.progress?.completed) {
+        alert("Plan terminé, félicitations ! Que cette lecture continue de porter du fruit.");
+      }
+    } finally {
+      setIsAdvancingPlan(false);
+    }
   };
 
   // Create community post
@@ -228,8 +236,8 @@ export default function HomeView({
 
     const newPost: CommunityPost = {
       id: `p_${Date.now()}`,
-      name: user?.name || 'Seeker',
-      username: user?.username || 'seeker',
+      name: user?.name || 'Chercheur',
+      username: user?.username || 'chercheur',
       avatar: user?.avatar || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=200',
       content: newPostText.trim(),
       religion: userReligion,
@@ -251,6 +259,7 @@ export default function HomeView({
           attachedVerseText || undefined,
           attachedVerseRef ? (attachedVerseRef.includes('Coran') ? 'Coran' : 'Bible') : undefined
         );
+        onSyncXP(); // XP attribués par le serveur : on relit le total.
       } catch {
         setLocalPosts(prev => prev.filter(p => p.id !== newPost.id));
         alert("La publication n'a pas pu être enregistrée. Vérifiez votre connexion, puis réessayez.");
@@ -260,7 +269,9 @@ export default function HomeView({
 
     setNewPostText("");
     setSelectedVerseRef("");
-    onAddXP(30); // +30 XP for sharing wisdom in community!
+    // Aucun XP ajouté ici : le serveur attribue les points de publication
+    // et App.tsx resynchronise le total (avant, ce chemin ajoutait +30
+    // une seconde fois en plus de celui d'App.tsx).
   };
 
   // Like community post
@@ -295,7 +306,7 @@ export default function HomeView({
             <img
               className="w-full h-full object-cover"
               src={user?.avatar || "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=300"}
-              alt="Seeker Profile"
+              alt="Profil"
               referrerPolicy="no-referrer"
             />
           </div>
@@ -307,7 +318,7 @@ export default function HomeView({
         <div className="space-y-3 text-center md:text-left flex-grow">
           <div className="space-y-1">
             <h2 className="font-serif text-2xl md:text-3xl font-bold text-white tracking-tight relative">
-              Que la paix soit avec vous, {user?.name || "Seeker"}
+              Que la paix soit avec vous, {user?.name || "Chercheur"}
             </h2>
             <p className="font-serif text-sm italic text-white/75 max-w-xl leading-relaxed relative">
               {userReligion === 'Chrétienne' ? (

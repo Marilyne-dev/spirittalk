@@ -13,6 +13,8 @@ interface InboxViewProps {
   friends: Friend[];
   messages: DirectMessage[];
   unreadCounts: Record<string, number>;
+  targetFriendId?: string;
+  targetNonce?: number;
   onSendMessage: (recipientId: string, text?: string, images?: string[], audioUrl?: string, audioDuration?: string) => void;
   onSimulateTyping: (recipientId: string) => void;
   onSelectFriend: (friendId: string) => void;
@@ -26,12 +28,16 @@ export default function InboxView({
   friends,
   messages,
   unreadCounts,
+  targetFriendId,
+  targetNonce,
   onSendMessage,
   onSimulateTyping,
   onSelectFriend,
   onStartCall
 }: InboxViewProps) {
   const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
+  const [showNewDiscussion, setShowNewDiscussion] = useState(false);
+  const [memberSearch, setMemberSearch] = useState('');
   const [inputText, setInputText] = useState('');
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
 
@@ -60,6 +66,21 @@ export default function InboxView({
 
   const selectedFriend = friends.find(f => String(f.id) === String(selectedFriendId));
   const myId = String(user?.id || '');
+
+  // Ouverture directe d'une discussion demandée depuis la Communauté
+  // (clic sur le nom d'un membre) : on sélectionne ce membre.
+  useEffect(() => {
+    if (targetFriendId) {
+      setSelectedFriendId(String(targetFriendId));
+      setShowNewDiscussion(false);
+    }
+  }, [targetFriendId, targetNonce]);
+
+  const startDiscussionWith = (friendId: string) => {
+    setSelectedFriendId(String(friendId));
+    setShowNewDiscussion(false);
+    setMemberSearch('');
+  };
 
   // ── FIX : scroll automatique ─────────────────────────────────────────────
  // APRÈS
@@ -248,6 +269,47 @@ useEffect(() => {
             <span>Messagerie</span>
             {totalUnread > 0 && <span className="ml-auto bg-red-500 text-white text-[9px] font-black rounded-full px-1.5 py-0.5">{totalUnread}</span>}
           </h3>
+          {/* Nouvelle discussion : avant ce correctif, seuls les amis
+              déjà acceptés apparaissaient ici et il n'existait aucun
+              moyen de commencer une conversation (rapport v4). */}
+          <button
+            onClick={() => setShowNewDiscussion(prev => !prev)}
+            className="mt-3 w-full py-2.5 bg-emerald-medium hover:bg-emerald-deep text-white font-bold text-[11px] uppercase tracking-wider rounded-xl transition-colors flex items-center justify-center gap-1.5"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>Nouvelle discussion</span>
+          </button>
+          {showNewDiscussion && (
+            <div className="mt-3 space-y-2">
+              <input
+                type="text"
+                value={memberSearch}
+                onChange={e => setMemberSearch(e.target.value)}
+                placeholder="Rechercher un membre..."
+                className="w-full text-xs bg-white dark:bg-charcoal-dark border border-cream-darker dark:border-charcoal-light/15 rounded-xl px-3 py-2.5 outline-none focus:ring-1 focus:ring-emerald-medium text-slate-800 dark:text-cream-base"
+              />
+              <div className="max-h-56 overflow-y-auto space-y-1">
+                {friends
+                  .filter(f => !memberSearch || f.name.toLowerCase().includes(memberSearch.toLowerCase()) || f.username.toLowerCase().includes(memberSearch.toLowerCase()))
+                  .map(friend => (
+                    <button
+                      key={friend.id}
+                      onClick={() => startDiscussionWith(String(friend.id))}
+                      className="w-full text-left p-2.5 rounded-xl flex items-center gap-2.5 hover:bg-emerald-medium/10 transition-colors"
+                    >
+                      <img src={friend.avatar} className="w-9 h-9 rounded-full object-cover border border-slate-200" alt="" />
+                      <span className="min-w-0">
+                        <span className="block font-serif text-xs font-bold truncate">{friend.name}</span>
+                        <span className="block text-[10px] text-slate-400 truncate">@{friend.username}</span>
+                      </span>
+                    </button>
+                  ))}
+                {friends.length === 0 && (
+                  <p className="text-[11px] text-slate-400 italic text-center py-2">Aucun membre à afficher pour le moment.</p>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex-grow overflow-y-auto p-2 space-y-1">

@@ -210,7 +210,12 @@ export const apiService = {
   },
 
   // --- FAVORITE VERSES (BOOKMARKS) ---
-  async getBookmarks(): Promise<Bookmark[]> {
+  // Renvoie null en cas d'erreur réseau/serveur : l'appelant conserve
+  // alors son état actuel. Avant ce correctif, une erreur (par exemple
+  // le démarrage à froid du serveur gratuit) renvoyait une liste VIDE
+  // que l'appelant prenait pour la vérité — les favoris « disparaissaient »
+  // de l'écran (rapport v4 : favori de l'accueil non reflété dans la liste).
+  async getBookmarks(): Promise<Bookmark[] | null> {
     try {
       const response = await fetch(`${API_BASE_URL}/favorite-verses`, {
         method: 'GET',
@@ -226,10 +231,8 @@ export const apiService = {
         savedAt: new Date(fav.created_at).toLocaleDateString('fr-FR'),
       }));
     } catch (error) {
-      // Pas de repli sur un stockage global partagé entre comptes :
-      // le serveur fait foi pour les favoris de l'utilisateur connecté.
-      console.warn("Using empty favorites list (server unreachable)", error);
-      return [];
+      console.warn("Favorite verses unreachable, keeping current state", error);
+      return null;
     }
   },
 
@@ -307,7 +310,7 @@ export const apiService = {
   },
 
   // --- USER REFLECTION NOTES (JOURNAL) ---
-  async getNotes(): Promise<Note[]> {
+  async getNotes(): Promise<Note[] | null> {
     try {
       const response = await fetch(`${API_BASE_URL}/user-notes`, {
         method: 'GET',
@@ -323,8 +326,10 @@ export const apiService = {
         category: note.category || 'Silence'
       }));
     } catch (error) {
-      console.warn("Using empty notes list (server unreachable)", error);
-      return [];
+      // Même correctif que les favoris : null = « inconnu », jamais une
+      // liste vide prise pour la vérité du serveur.
+      console.warn("Notes unreachable, keeping current state", error);
+      return null;
     }
   },
 
@@ -436,8 +441,12 @@ export const apiService = {
     }
   },
 
-  async saveChatMessage(message: ChatMessage): Promise<boolean> {
-    if (!localStorage.getItem('spirittalk_token')) return false;
+  // Enregistre un message du chat IA. Renvoie la réponse du serveur
+  // (qui contient xp_gained et total_xp pour les messages de
+  // l'utilisateur : les points sont attribués par le SERVEUR) ou null
+  // en cas d'échec.
+  async saveChatMessage(message: ChatMessage): Promise<any> {
+    if (!localStorage.getItem('spirittalk_token')) return null;
     try {
       const response = await fetch(`${API_BASE_URL}/chat-messages`, {
         method: 'POST',
@@ -448,10 +457,11 @@ export const apiService = {
           scripture_quote: message.scriptureQuote || null,
         }),
       });
-      return response.ok;
+      if (!response.ok) return null;
+      return await response.json();
     } catch (error) {
       console.warn("Failed to save chat message to Laravel backend (kept locally)", error);
-      return false;
+      return null;
     }
   },
 
@@ -553,7 +563,19 @@ export const apiService = {
   },
 
   // --- READING PLANS & PROGRESSION ---
+  // Le serveur fait foi : la progression affichée est celle du compte.
+  // En cas d'échec réseau, on réutilise le DERNIER état réel renvoyé par
+  // le serveur pour CE compte (mis en cache ci-dessous) — jamais de
+  // valeurs inventées. Avant ce correctif, l'échec affichait des plans
+  // de démonstration codés en dur (« 65 % / Jour 4 », « 12 % ») que le
+  // rapport v4 a pris pour la progression du compte testé.
   async getReadingPlans(): Promise<ReadingPlan[]> {
+    const cacheKey = (() => {
+      try {
+        const u = JSON.parse(localStorage.getItem('spirittalk_user') || 'null');
+        return `spirittalk_reading_plans_${u?.id ?? 'anon'}`;
+      } catch { return 'spirittalk_reading_plans_anon'; }
+    })();
     try {
       const response = await fetch(`${API_BASE_URL}/reading-plans`, {
         method: 'GET',
@@ -561,7 +583,7 @@ export const apiService = {
       });
       if (!response.ok) throw new Error('Server returned ' + response.status);
       const data = await response.json();
-      return data.map((item: any) => ({
+      const plans: ReadingPlan[] = data.map((item: any) => ({
         id: item.id.toString(),
         title: item.title,
         progress: item.progress?.percentage || 0,
@@ -569,45 +591,51 @@ export const apiService = {
         totalChapters: item.duration_days,
         currentChapter: item.progress?.current_day || 0
       }));
+      try { localStorage.setItem(cacheKey, JSON.stringify(plans)); } catch {}
+      return plans;
     } catch (error) {
-      console.warn("Failed to fetch reading plans from Laravel backend, using simulation", error);
-      const saved = localStorage.getItem('spirittalk_reading_plans');
-      if (saved) return JSON.parse(saved);
-      const defaultPlans: ReadingPlan[] = [
-        { id: 'plan_peace', title: "La Paix Intérieure", progress: 65, category: "Paix", totalChapters: 7, currentChapter: 4 },
-        { id: 'plan_wisdom', title: "Sagesse des Anciens", progress: 12, category: "Sagesse", totalChapters: 10, currentChapter: 1 },
-        { id: 'plan_forgiveness', title: "Le chemin du Pardon", progress: 0, category: "Pardon", totalChapters: 5, currentChapter: 0 }
-      ];
-      localStorage.setItem('spirittalk_reading_plans', JSON.stringify(defaultPlans));
-      return defaultPlans;
+      console.warn("Failed to fetch reading plans from Laravel backend, using last known server state", error);
+      try {
+        const saved = localStorage.getItem(cacheKey);
+        if (saved) return JSON.parse(saved);
+      } catch {}
+      return [];
     }
   },
 
-  async updateReadingProgress(planId: string, currentDay: number, percentage: number, completed: boolean): Promise<boolean> {
+  // Avance un plan d'UN jour, côté serveur uniquement : le client ne
+  // propose plus aucun numéro de jour ni pourcentage (l'ancien endpoint
+  // les acceptait et permettait de regagner des XP en boucle — rapport
+  // v4). Renvoie la réponse du serveur { progress, xp_gained, total_xp,
+  // advanced, already_advanced_today } ou null en cas d'échec.
+  async advanceReadingPlan(planId: string): Promise<any> {
     try {
       const response = await fetch(`${API_BASE_URL}/reading-progress`, {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({
-          reading_plan_id: planId,
-          current_day: currentDay,
-          percentage,
-          completed
-        }),
+        body: JSON.stringify({ reading_plan_id: planId }),
       });
-      if (!response.ok) throw new Error('Server returned ' + response.status);
-      return response.ok;
+      if (!response.ok) return null;
+      return await response.json();
     } catch (error) {
-      console.warn("Failed to update reading progress on Laravel backend, saving locally", error);
-      const savedPlans = JSON.parse(localStorage.getItem('spirittalk_reading_plans') || '[]');
-      const updated = savedPlans.map((p: ReadingPlan) => {
-        if (p.id === planId) {
-          return { ...p, currentChapter: currentDay, progress: percentage };
-        }
-        return p;
+      console.warn("Failed to advance reading plan on Laravel backend", error);
+      return null;
+    }
+  },
+
+  // Présence quotidienne : +50 XP une fois par jour, décidé par le
+  // serveur. Renvoie { xp_gained, total_xp, already_checked_in } ou null.
+  async checkIn(): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/check-in`, {
+        method: 'POST',
+        headers: getHeaders(),
       });
-      localStorage.setItem('spirittalk_reading_plans', JSON.stringify(updated));
-      return true;
+      if (!response.ok) return null;
+      return await response.json();
+    } catch (error) {
+      console.warn("Check-in failed", error);
+      return null;
     }
   },
 

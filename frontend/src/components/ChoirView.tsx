@@ -180,6 +180,7 @@ function AddContentModal({ chorale, onClose, onAdded }: {
   const [lyricsImageBase64, setLyricsImageBase64] = useState('');
   const [loading, setLoading] = useState(false);
   const [audioPreview, setAudioPreview] = useState('');
+  const [formError, setFormError] = useState('');
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -202,7 +203,22 @@ function AddContentModal({ chorale, onClose, onAdded }: {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return alert('Donnez un nom');
+    setFormError('');
+    if (!name.trim()) {
+      setFormError('Donnez un nom au chant.');
+      return;
+    }
+    // Un chant sans AUCUN contenu est refusé avec un message clair,
+    // affiché dans la fenêtre — avant ce correctif, l'échec restait
+    // silencieux ou se résumait à une alerte générique (rapport v4).
+    if (!audioBase64 && !lyricsText.trim() && !lyricsImageBase64) {
+      setFormError("Ajoutez un fichier audio, un enregistrement, les paroles ou une image : un chant vide ne peut pas être enregistré.");
+      return;
+    }
+    if (chorale.id.startsWith('seed_')) {
+      setFormError("Cette chorale est en cours d'activation côté serveur. Réessayez dans un instant.");
+      return;
+    }
     setLoading(true);
     try {
       const token = localStorage.getItem('spirittalk_token') || '';
@@ -214,13 +230,8 @@ function AddContentModal({ chorale, onClose, onAdded }: {
       if (lyricsText) fd.append('texte', lyricsText);
       if (audioDuration) fd.append('duree', audioDuration);
 
-      // Audio fichier uploadé
-      if (audioBase64 && !audioPreview.startsWith('blob:')) {
-        // déjà en base64 depuis un fichier File — on passe via audio_base64
-        fd.append('audio_base64', audioBase64);
-      }
-      // Audio enregistré au micro
-      if (audioBase64 && audioPreview.startsWith('blob:')) {
+      // Audio (fichier choisi ou enregistrement micro, toujours en base64)
+      if (audioBase64) {
         fd.append('audio_base64', audioBase64);
       }
       // Image paroles
@@ -234,7 +245,17 @@ function AddContentModal({ chorale, onClose, onAdded }: {
         body: fd,
       });
 
-      if (!res.ok) throw new Error('Erreur serveur');
+      if (!res.ok) {
+        // On affiche le VRAI message du serveur (validation, etc.)
+        // plutôt qu'un texte générique.
+        let serverMessage = '';
+        try {
+          const errData = await res.json();
+          serverMessage = errData.message
+            || (errData.errors ? Object.values(errData.errors).flat().join(' ') : '');
+        } catch { /* corps illisible : message générique ci-dessous */ }
+        throw new Error(serverMessage || `Le serveur a refusé l'enregistrement (erreur ${res.status}).`);
+      }
       const saved = await res.json();
 
       onAdded({
@@ -249,8 +270,8 @@ function AddContentModal({ chorale, onClose, onAdded }: {
         duration: saved.duree,
       });
       onClose();
-    } catch {
-      alert("Erreur lors de l'enregistrement. Veuillez réessayer.");
+    } catch (err: any) {
+      setFormError(err?.message || "L'enregistrement a échoué. Vérifiez votre connexion, puis réessayez.");
     } finally {
       setLoading(false);
     }
@@ -343,6 +364,12 @@ function AddContentModal({ chorale, onClose, onAdded }: {
               <img src={lyricsImageBase64} className="mt-2 max-h-32 rounded-lg object-contain" alt="aperçu" />
             )}
           </div>
+
+          {formError && (
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 text-xs font-semibold leading-relaxed">
+              {formError}
+            </div>
+          )}
 
           <button type="submit" disabled={loading}
             className="w-full py-3 bg-emerald-medium hover:bg-emerald-deep text-white font-bold rounded-xl active:scale-95 transition-all disabled:opacity-50 text-sm flex items-center justify-center gap-2">

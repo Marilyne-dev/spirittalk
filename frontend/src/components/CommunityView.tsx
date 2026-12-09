@@ -20,7 +20,7 @@ interface CommunityViewProps {
   onAcceptFriendRequest: (friendId: string) => void;
   onRemoveFriend: (friendId: string) => void;
   onClearNotification: (notifId: string) => void;
-  onNavigateToChat: () => void;
+  onNavigateToChat: (friendId?: string) => void;
   onSearchMembers: (query: string) => void;
 }
 
@@ -171,7 +171,10 @@ export default function CommunityView({
     setCommentInputs(prev => ({ ...prev, [postId]: '' }));
   };
 
-  const filteredPosts = posts.filter(post =>
+  // Déduplication par identifiant : le même post ne doit jamais
+  // apparaître deux fois dans le fil (rapport v4).
+  const uniquePosts = Array.from(new Map(posts.map(p => [String(p.id), p])).values());
+  const filteredPosts = uniquePosts.filter(post =>
     feedFilter === 'All' || post.religion === feedFilter
   );
 
@@ -672,23 +675,26 @@ export default function CommunityView({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {myRelations.map(friend => (
                     <div key={friend.id} className="bg-white dark:bg-charcoal-card p-4 rounded-2xl border border-cream-darker dark:border-charcoal-light/10 shadow-sm flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <div className="relative">
+                      {/* Nom et avatar cliquables : ils ouvrent directement
+                          la discussion avec ce membre (avant ce correctif,
+                          les noms n'étaient pas cliquables — rapport v4). */}
+                      <button type="button" onClick={() => onNavigateToChat(friend.id)} className="flex items-center gap-3 text-left min-w-0">
+                        <div className="relative shrink-0">
                           <div className="w-12 h-12 rounded-full overflow-hidden border border-slate-200">
                             <img src={friend.avatar} className="w-full h-full object-cover" alt="" referrerPolicy="no-referrer" />
                           </div>
                           {friend.isOnline && <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full" />}
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <h4 className="font-serif text-sm font-bold text-emerald-deep dark:text-cream-base">{friend.name}</h4>
                           <p className="text-[10px] text-slate-400">@{friend.username}</p>
                           {friend.profession && <p className="text-[10px] text-slate-500 italic mt-0.5">{friend.profession}</p>}
                         </div>
-                      </div>
+                      </button>
                       <div className="flex gap-2 shrink-0">
                         {friend.status === 'accepted' ? (
                           <div className="flex gap-1.5">
-                            <button onClick={onNavigateToChat} className="px-3 py-1.5 bg-[#1D3557] hover:bg-emerald-deep text-white font-bold text-[10px] uppercase tracking-wide rounded-lg">Inbox</button>
+                            <button onClick={() => onNavigateToChat(friend.id)} className="px-3 py-1.5 bg-[#1D3557] hover:bg-emerald-deep text-white font-bold text-[10px] uppercase tracking-wide rounded-lg">Inbox</button>
                             <button onClick={() => onRemoveFriend(friend.id)} className="px-2 py-1.5 border border-cream-darker hover:bg-red-50 text-slate-400 hover:text-red-500 rounded-lg text-[10px]">X</button>
                           </div>
                         ) : friend.status === 'pending_sent' ? (
@@ -731,19 +737,22 @@ export default function CommunityView({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {discoverRelations.map(friend => (
                     <div key={friend.id} className="bg-white dark:bg-charcoal-card p-4 rounded-2xl border border-cream-darker dark:border-charcoal-light/10 shadow-sm flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <div className="relative">
+                      {/* Nom et avatar cliquables : ils ouvrent directement
+                          la discussion avec ce membre (avant ce correctif,
+                          les noms n'étaient pas cliquables — rapport v4). */}
+                      <button type="button" onClick={() => onNavigateToChat(friend.id)} className="flex items-center gap-3 text-left min-w-0">
+                        <div className="relative shrink-0">
                           <div className="w-12 h-12 rounded-full overflow-hidden border border-slate-200">
                             <img src={friend.avatar} className="w-full h-full object-cover" alt="" referrerPolicy="no-referrer" />
                           </div>
                           {friend.isOnline && <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full" />}
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <h4 className="font-serif text-sm font-bold text-emerald-deep dark:text-cream-base">{friend.name}</h4>
                           <p className="text-[10px] text-slate-400">@{friend.username}</p>
                           {friend.profession && <p className="text-[10px] text-slate-500 italic mt-0.5">{friend.profession}</p>}
                         </div>
-                      </div>
+                      </button>
                       <button
                         onClick={() => onSendFriendRequest(friend.id)}
                         className="px-3 py-1.5 border border-[#759486] hover:bg-emerald-medium/10 text-[#759486] font-bold text-[10px] uppercase tracking-wide rounded-lg flex items-center gap-1"
@@ -784,7 +793,15 @@ export default function CommunityView({
                 {notif.type === 'friend_request' && (
                   <button
                     onClick={() => {
-                      const req = friends.find(f => f.name.includes(notif.title.split(' ')[0]));
+                      // L'identifiant du demandeur est inscrit dans la
+                      // description (« (id:123) ») : on s'en sert pour
+                      // retrouver le bon membre. L'ancien code cherchait
+                      // par le premier mot du titre et pouvait accepter
+                      // la mauvaise demande — ou aucune.
+                      const idMatch = notif.description.match(/\(id:([^)]+)\)/);
+                      const req = idMatch
+                        ? friends.find(f => String(f.id) === idMatch[1])
+                        : friends.find(f => f.status === 'pending_received' && notif.title.includes(f.name));
                       if (req) onAcceptFriendRequest(req.id);
                       onClearNotification(notif.id);
                     }}

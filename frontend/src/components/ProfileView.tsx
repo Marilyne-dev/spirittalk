@@ -396,20 +396,22 @@ export default function ProfileView({
                   />
                 </div>
 
-                {editPassword && (
-                  <div className="space-y-1">
-                    <label className="text-[10px] uppercase font-bold tracking-wider text-emerald-light dark:text-emerald-fixed block">
-                      Mot de Passe Actuel (requis pour changer)
-                    </label>
-                    <input
-                      type="password"
-                      value={editCurrentPassword}
-                      onChange={(e) => setEditCurrentPassword(e.target.value)}
-                      placeholder="Votre mot de passe actuel"
-                      className="w-full bg-white dark:bg-charcoal-dark border border-cream-darker dark:border-charcoal-light/15 rounded-xl px-3 py-2 text-xs focus:ring-1 focus:ring-emerald-medium text-slate-800 dark:text-cream-base"
-                    />
-                  </div>
-                )}
+                {/* Le champ « mot de passe actuel » est TOUJOURS visible :
+                    avant ce correctif, il n'apparaissait qu'après avoir
+                    commencé à taper le nouveau mot de passe, ce qui
+                    rendait le formulaire incompréhensible (rapport v4). */}
+                <div className="space-y-1">
+                  <label className="text-[10px] uppercase font-bold tracking-wider text-emerald-light dark:text-emerald-fixed block">
+                    Mot de Passe Actuel (requis seulement si vous changez de mot de passe)
+                  </label>
+                  <input
+                    type="password"
+                    value={editCurrentPassword}
+                    onChange={(e) => setEditCurrentPassword(e.target.value)}
+                    placeholder="Votre mot de passe actuel"
+                    className="w-full bg-white dark:bg-charcoal-dark border border-cream-darker dark:border-charcoal-light/15 rounded-xl px-3 py-2 text-xs focus:ring-1 focus:ring-emerald-medium text-slate-800 dark:text-cream-base"
+                  />
+                </div>
               </div>
 
               {/* Religion Selector */}

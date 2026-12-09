@@ -8,6 +8,7 @@ import {
 import { apiService } from '../services/api';
 import { Religion } from '../types';
 import SpiritTalkLogo from './SpiritTalkLogo';
+import LegalView, { LegalSection } from './LegalView';
 
 interface AuthViewProps {
   onAuthSuccess: (user: any) => void;
@@ -67,6 +68,10 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [religion, setReligion] = useState<Religion>('Mixte');
+
+  // Pages légales (CGU, confidentialité, mentions) — modale ouverte
+  // depuis le formulaire d'inscription et le pied de la page d'accueil.
+  const [legalSection, setLegalSection] = useState<LegalSection | null>(null);
 
   // Slide index
   const [slideIndex, setSlideIndex] = useState(0);
@@ -275,6 +280,15 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
         </div>
       )}
 
+      {/* Pages légales (modale) */}
+      {legalSection && (
+        <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-3xl my-8">
+            <LegalView initialSection={legalSection} onClose={() => setLegalSection(null)} />
+          </div>
+        </div>
+      )}
+
       {/* Dynamic Background Accents */}
       <div className="fixed top-0 right-0 w-[500px] h-[500px] bg-gold-bright/10 rounded-full blur-3xl pointer-events-none z-0"></div>
       <div className="fixed bottom-0 left-0 w-[500px] h-[500px] bg-jewel-teal/10 rounded-full blur-3xl pointer-events-none z-0"></div>
@@ -350,7 +364,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                   </div>
                   <div>
                     <h2 className="font-serif text-3xl font-extrabold tracking-tight text-emerald-deep leading-none">
-                      SpiritTalk Sanctuary
+                      SpiritTalk
                     </h2>
                     <p className="text-xs text-slate-400 font-medium tracking-wide uppercase mt-1">
                       Entrez dans l'espace de la quiétude sacrée
@@ -399,16 +413,13 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
               {/* Interactive Form */}
               <form onSubmit={handleSubmit} className="space-y-4">
 
-                {/* ✅ CORRECTION : Plus d'AnimatePresence — transition CSS pure */}
-                <div
-                  className="space-y-4 overflow-hidden"
-                  style={{
-                    maxHeight: isLogin ? '0px' : '700px',
-                    opacity: isLogin ? 0 : 1,
-                    pointerEvents: isLogin ? 'none' : 'auto',
-                    transition: 'max-height 0.4s ease, opacity 0.3s ease',
-                  }}
-                >
+                {/* Les champs d'inscription ne sont présents dans le DOM
+                    qu'en mode inscription : avant ce correctif, ils
+                    restaient montés mais masqués (max-height: 0) dans le
+                    même formulaire en mode connexion — deux structures
+                    de formulaire superposées (rapport v4). */}
+                {!isLogin && (
+                <div className="space-y-4">
                   {/* Name field */}
                   <div className="space-y-1">
                     <label className="text-[10px] uppercase font-extrabold tracking-widest text-slate-400 block">
@@ -492,6 +503,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                     </div>
                   </div>
                 </div>
+                )}
 
                 {/* Email Address */}
                 <div className="space-y-1">
@@ -505,7 +517,7 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@sanctuary.com"
+                      placeholder="nom@exemple.com"
                       className="w-full bg-cream-base/50 border border-cream-darker rounded-xl pl-11 pr-4 py-3.5 text-xs focus:ring-1 focus:ring-emerald-medium text-[#1E293B] focus:outline-none"
                     />
                   </div>
@@ -597,6 +609,15 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
                   <span>{loading ? "Authentification..." : isLogin ? "Se Connecter" : "Rejoindre l'Union Spirituelle"}</span>
                   {!loading && <ChevronRight className="w-4 h-4" />}
                 </button>
+
+                {!isLogin && (
+                  <p className="text-[10px] text-slate-400 text-center leading-relaxed">
+                    En vous inscrivant, vous acceptez nos{' '}
+                    <button type="button" onClick={() => setLegalSection('cgu')} className="underline font-bold">Conditions d'utilisation</button>{' '}
+                    et notre{' '}
+                    <button type="button" onClick={() => setLegalSection('confidentialite')} className="underline font-bold">politique de Confidentialité</button>.
+                  </p>
+                )}
               </form>
 
               {/* Connexion sociale */}
@@ -622,6 +643,13 @@ export default function AuthView({ onAuthSuccess }: AuthViewProps) {
               <div className="pt-6 border-t border-cream-darker text-center text-[10px] text-slate-400 max-w-xs mx-auto leading-relaxed">
                 <Shield className="w-4 h-4 text-[#D4A373] mx-auto mb-1.5" />
                 Vos données théologiques sont cryptées et stockées de manière strictement confidentielle et sécurisée.
+              </div>
+
+              {/* Liens légaux */}
+              <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[10px] font-semibold text-slate-400">
+                <button type="button" onClick={() => setLegalSection('cgu')} className="hover:text-emerald-deep hover:underline">Conditions d'utilisation</button>
+                <button type="button" onClick={() => setLegalSection('confidentialite')} className="hover:text-emerald-deep hover:underline">Confidentialité</button>
+                <button type="button" onClick={() => setLegalSection('mentions')} className="hover:text-emerald-deep hover:underline">Mentions légales</button>
               </div>
 
             </div>

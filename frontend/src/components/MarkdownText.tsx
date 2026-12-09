@@ -41,40 +41,9 @@ export default function MarkdownText({ text }: { text: string }) {
         const lines = block.split('\n').filter(l => l.trim() !== '');
         if (lines.length === 0) return null;
 
-        // Citation : toutes les lignes commencent par « > »
-        if (lines.every(l => l.trimStart().startsWith('>'))) {
-          const inner = lines.map(l => l.trimStart().replace(/^>\s?/, '')).join(' ');
-          return (
-            <blockquote key={bi} className="border-l-4 border-gold-deep dark:border-gold-bright bg-white/60 dark:bg-charcoal-dark/60 rounded-r-xl px-4 py-3 italic my-2">
-              {renderInline(inner, `bq-${bi}`)}
-            </blockquote>
-          );
-        }
-
-        // Liste à puces
-        if (lines.every(l => /^\s*[-•*]\s+/.test(l))) {
-          return (
-            <ul key={bi} className="list-disc pl-5 space-y-1 my-2">
-              {lines.map((l, li) => (
-                <li key={li}>{renderInline(l.replace(/^\s*[-•*]\s+/, ''), `ul-${bi}-${li}`)}</li>
-              ))}
-            </ul>
-          );
-        }
-
-        // Liste numérotée
-        if (lines.every(l => /^\s*\d+[.)]\s+/.test(l))) {
-          return (
-            <ol key={bi} className="list-decimal pl-5 space-y-1 my-2">
-              {lines.map((l, li) => (
-                <li key={li}>{renderInline(l.replace(/^\s*\d+[.)]\s+/, ''), `ol-${bi}-${li}`)}</li>
-              ))}
-            </ol>
-          );
-        }
-
-        // Titre Markdown (#, ##, ###) → paragraphe en gras (hiérarchie douce,
-        // pour ne pas modifier le design des bulles de discussion)
+        // Titre Markdown (#, ##, ###) sur un bloc d'une seule ligne →
+        // paragraphe en gras (hiérarchie douce, pour ne pas modifier le
+        // design des bulles de discussion)
         const heading = block.trim().match(/^#{1,4}\s+(.*)$/s);
         if (heading && !block.includes('\n')) {
           return (
@@ -84,10 +53,63 @@ export default function MarkdownText({ text }: { text: string }) {
           );
         }
 
+        // Rendu par GROUPES de lignes : le guide IA mélange souvent, dans
+        // un même bloc, des phrases normales et des lignes de citation
+        // commençant par « > ». L'ancien rendu n'acceptait la citation
+        // que si TOUTES les lignes du bloc commençaient par « > » — sinon
+        // le « > » restait affiché tel quel devant la citation (résidu
+        // signalé par le rapport v4). Chaque groupe de lignes de même
+        // nature (citation, puces, numérotée, texte) est rendu séparément.
+        const groups: { kind: 'quote' | 'ul' | 'ol' | 'p'; lines: string[] }[] = [];
+        for (const line of lines) {
+          const kind = line.trimStart().startsWith('>')
+            ? 'quote'
+            : /^\s*[-•*]\s+/.test(line)
+              ? 'ul'
+              : /^\s*\d+[.)]\s+/.test(line)
+                ? 'ol'
+                : 'p';
+          const last = groups[groups.length - 1];
+          if (last && last.kind === kind) last.lines.push(line);
+          else groups.push({ kind, lines: [line] });
+        }
+
         return (
-          <p key={bi} className="my-2 whitespace-pre-line">
-            {renderInline(block.trim(), `p-${bi}`)}
-          </p>
+          <div key={bi}>
+            {groups.map((group, gi) => {
+              if (group.kind === 'quote') {
+                const inner = group.lines.map(l => l.trimStart().replace(/^>\s?/, '')).join(' ');
+                return (
+                  <blockquote key={gi} className="border-l-4 border-gold-deep dark:border-gold-bright bg-white/60 dark:bg-charcoal-dark/60 rounded-r-xl px-4 py-3 italic my-2">
+                    {renderInline(inner, `bq-${bi}-${gi}`)}
+                  </blockquote>
+                );
+              }
+              if (group.kind === 'ul') {
+                return (
+                  <ul key={gi} className="list-disc pl-5 space-y-1 my-2">
+                    {group.lines.map((l, li) => (
+                      <li key={li}>{renderInline(l.replace(/^\s*[-•*]\s+/, ''), `ul-${bi}-${gi}-${li}`)}</li>
+                    ))}
+                  </ul>
+                );
+              }
+              if (group.kind === 'ol') {
+                return (
+                  <ol key={gi} className="list-decimal pl-5 space-y-1 my-2">
+                    {group.lines.map((l, li) => (
+                      <li key={li}>{renderInline(l.replace(/^\s*\d+[.)]\s+/, ''), `ol-${bi}-${gi}-${li}`)}</li>
+                    ))}
+                  </ol>
+                );
+              }
+              return (
+                <p key={gi} className="my-2 whitespace-pre-line">
+                  {renderInline(group.lines.join('\n').trim(), `p-${bi}-${gi}`)}
+                </p>
+              );
+            })}
+          </div>
         );
       })}
     </>

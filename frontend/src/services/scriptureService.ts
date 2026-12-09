@@ -230,41 +230,50 @@ export const scriptureService = {
 
   async fetchBibleChapter(bookId: string, chapter: number): Promise<ScriptureVerse[]> {
     const bookName = BIBLE_BOOKS.find(b => b.id === bookId)?.name || bookId;
-    try {
-      let res: Response | null = null;
+    // Plusieurs tentatives espacées : le serveur gratuit met parfois
+    // ~1 minute à se réveiller (démarrage à froid). Avant ce correctif,
+    // un seul réessai après 3 s échouait pendant le démarrage à froid
+    // et la fonction AFFIACHAIT alors les versets de Genèse 1 étiquetés
+    // avec le livre et le chapitre demandés — le « slicer » du rapport
+    // v4 affichait donc un faux passage pour n'importe quelle
+    // référence. En cas d'échec réel, on lève maintenant une erreur
+    // claire plutôt que d'inventer un texte.
+    let data: any = null;
+    let lastError: any = null;
+    for (const delay of [0, 4000, 10000]) {
+      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
       try {
-        res = await fetch(`${API_BASE}/bible?book=${bookId}&chapter=${chapter}`);
-      } catch (firstError) {
-        // Le serveur gratuit peut mettre ~1 minute à se réveiller (démarrage
-        // à froid) : un second essai après une courte pause avant de renoncer.
-        await new Promise(resolve => setTimeout(resolve, 3000));
-        res = await fetch(`${API_BASE}/bible?book=${bookId}&chapter=${chapter}`);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 45000);
+        try {
+          const res = await fetch(`${API_BASE}/bible?book=${bookId}&chapter=${chapter}`, { signal: controller.signal });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          data = await res.json();
+        } finally {
+          clearTimeout(timer);
+        }
+        lastError = null;
+        break;
+      } catch (e) {
+        lastError = e;
       }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-
-      // labs.bible.org retourne un tableau de versets directement
-      // Notre proxy retourne { reference, text, translation_name, verses: [...] }
-      const verses = data.verses ?? data;
-
-      if (Array.isArray(verses) && verses.length > 0) {
-        return verses.map((v: any) => ({
-          number: parseInt(v.verse ?? v.numberInSurah ?? '0'),
-          text: (v.text ?? '').trim(),
-          reference: `${bookName} ${v.chapter ?? chapter}:${v.verse ?? ''}`
-        }));
-      }
-      throw new Error("Aucun verset trouvé.");
-    } catch (error) {
-      console.error("Erreur Bible, utilisation du fallback", error);
-      return [
-        { number: 1, text: "Au commencement, Dieu créa les cieux et la terre.", reference: `${bookName} ${chapter}:1` },
-        { number: 2, text: "La terre était informe et vide; il y avait des ténèbres à la surface de l'abîme, et l'esprit de Dieu se mouvait au-dessus des eaux.", reference: `${bookName} ${chapter}:2` },
-        { number: 3, text: "Dieu dit: Que la lumière soit! Et la lumière fut.", reference: `${bookName} ${chapter}:3` },
-        { number: 4, text: "Dieu vit que la lumière était bonne; et Dieu sépara la lumière d'avec les ténèbres.", reference: `${bookName} ${chapter}:4` },
-        { number: 5, text: "Dieu appela la lumière jour, et il appela les ténèbres nuit. Ainsi, il y eut un soir, et il y eut un matin: ce fut le premier jour.", reference: `${bookName} ${chapter}:5` }
-      ];
     }
+    if (lastError) {
+      throw new Error("Le serveur des Écritures ne répond pas pour le moment. Vérifiez votre connexion, puis réessayez dans un instant.");
+    }
+
+    // labs.bible.org retourne un tableau de versets directement
+    // Notre proxy retourne { reference, text, translation_name, verses: [...] }
+    const verses = data?.verses ?? data;
+
+    if (Array.isArray(verses) && verses.length > 0) {
+      return verses.map((v: any) => ({
+        number: parseInt(v.verse ?? v.numberInSurah ?? '0'),
+        text: (v.text ?? '').trim(),
+        reference: `${bookName} ${v.chapter ?? chapter}:${v.verse ?? ''}`
+      }));
+    }
+    throw new Error("Aucun verset trouvé pour ce chapitre.");
   },
 
   // --- QURAN ---
@@ -309,29 +318,45 @@ export const scriptureService = {
   },
 
   async fetchQuranSurah(surahNumber: number): Promise<ScriptureVerse[]> {
+    const mapAyahs = (data: any): ScriptureVerse[] => {
+      const surahName = data.englishNameTranslation || data.englishName;
+      return data.ayahs.map((ayah: any) => ({
+        number: ayah.numberInSurah,
+        text: ayah.text.trim(),
+        reference: `Sourate ${surahName} (${surahNumber}:${ayah.numberInSurah})`
+      }));
+    };
+
+    // Tentative via le proxy du backend (avec réessais pendant un
+    // éventuel démarrage à froid), puis en direct chez alquran.cloud —
+    // deux sources RÉELLES. Avant ce correctif, tout échec affichait
+    // les versets d'Al-Fatihah étiquetés avec le numéro de la sourate
+    // demandée : un faux texte, comme pour la Bible (rapport v4).
+    for (const delay of [0, 4000, 10000]) {
+      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 45000);
+        try {
+          const res = await fetch(`${API_BASE}/quran?surah=${surahNumber}`, { signal: controller.signal });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data.data && data.data.ayahs) return mapAyahs(data.data);
+        } finally {
+          clearTimeout(timer);
+        }
+        throw new Error("Aucun verset trouvé.");
+      } catch { /* on réessaie, puis on tente la source directe */ }
+    }
+
     try {
-      const res = await fetch(`${API_BASE}/quran?surah=${surahNumber}`);
+      const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/fr.hamidullah`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (data.data && data.data.ayahs) return mapAyahs(data.data);
+    } catch { /* échec réel : erreur claire ci-dessous */ }
 
-      // Notre proxy retourne la réponse d'alquran.cloud directement : { code, status, data: { ayahs: [...] } }
-      if (data.data && data.data.ayahs) {
-        const surahName = data.data.englishNameTranslation || data.data.englishName;
-        return data.data.ayahs.map((ayah: any) => ({
-          number: ayah.numberInSurah,
-          text: ayah.text.trim(),
-          reference: `Sourate ${surahName} (${surahNumber}:${ayah.numberInSurah})`
-        }));
-      }
-      throw new Error("Aucun verset trouvé.");
-    } catch (error) {
-      console.error("Erreur Coran, utilisation du fallback", error);
-      return [
-        { number: 1, text: "Au nom d'Allah, le Tout Miséricordieux, le Très Miséricordieux.", reference: `Sourate Al-Fatihah (${surahNumber}:1)` },
-        { number: 2, text: "Louange à Allah, Seigneur de l'univers.", reference: `Sourate Al-Fatihah (${surahNumber}:2)` },
-        { number: 3, text: "Le Tout Miséricordieux, le Très Miséricordieux,", reference: `Sourate Al-Fatihah (${surahNumber}:3)` }
-      ];
-    }
+    throw new Error("Le serveur des Écritures ne répond pas pour le moment. Vérifiez votre connexion, puis réessayez dans un instant.");
   },
 
   // --- RECHERCHE CORAN ---
@@ -389,8 +414,12 @@ export const scriptureService = {
       }
       if (!bestBook) {
         const guess = clean.split(/\s+/)[0];
-        bestBook = BIBLE_BOOKS.find(b => b.id.startsWith(guess) || b.name.toLowerCase().startsWith(guess)) || BIBLE_BOOKS[0];
+        bestBook = BIBLE_BOOKS.find(b => b.id.startsWith(guess) || b.name.toLowerCase().startsWith(guess)) || null;
       }
+      // Aucun livre reconnu : on renvoie null (l'écran affiche alors un
+      // message « référence non comprise ») plutôt que de retomber sur
+      // Genèse par défaut — c'était l'autre moitié du bug du « slicer ».
+      if (!bestBook) return null;
       const chapter = numbers[0] || 1;
       const verseStart = numbers.length > 1 ? numbers[1] : undefined;
       const verseEnd = numbers.length > 2 ? numbers[2] : undefined;
